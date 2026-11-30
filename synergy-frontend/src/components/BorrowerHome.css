@@ -1,0 +1,18 @@
+.gcp-compact .bh-passport {display:grid;gap:12px;padding:18px 20px;}
+.bh-passport h1,.bh-passport p,.bh-home h3,.bh-home p {margin:0;}
+.bh-passport-top,.bh-section-head,.bh-route,.bh-app-row {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;}
+.bh-route {justify-content:flex-start; font-size:1rem;}
+.bh-route small,.bh-muted,.bh-app-row small,.bh-country small {display:block;color:inherit;opacity:.75;font-size:.8rem;}
+.bh-home {display:grid;gap:18px;}
+.bh-section {display:grid;gap:10px;min-width:0;}
+.bh-score {display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:14px;border:1px solid #81939d40;border-radius:12px;}
+.bh-score strong {font-size:2rem;line-height:1.2;display:block;font-variant-numeric:tabular-nums;}
+.bh-score small {font-size:.8rem;}
+.bh-countries {display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;}
+.bh-country,.bh-app-row {border:1px solid #81939d40;border-radius:10px;padding:12px;overflow-wrap:anywhere;}
+.bh-app-row > div {flex:1;min-width:120px;}
+.bh-action {border-left:3px solid #bd872c;}
+.bh-home .bh-link,.bh-passport .bh-link {background:none;border:0;color:inherit;text-decoration:underline;text-underline-offset:3px;font:inherit;font-size:.85rem;cursor:pointer;padding:6px 0;}
+.bh-home button:focus-visible,.bh-passport button:focus-visible {outline:2px solid currentColor;outline-offset:3px;}
+.bh-home .bh-share {width:100%;}
+@media(max-width:420px){.bh-score{grid-template-columns:1fr;}.gcp-compact .bh-passport{padding:14px;}.bh-route{gap:8px;}}

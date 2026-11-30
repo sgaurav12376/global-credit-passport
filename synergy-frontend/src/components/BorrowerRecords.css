@@ -1,0 +1,16 @@
+.bh-record-picker {display:grid;gap:12px;margin:12px 0 18px}
+.bh-record-countries,.bh-record-categories {display:flex;flex-wrap:wrap;gap:8px}
+.bh-record-picker button {font:inherit;color:inherit;text-align:left;border:1px solid #d7e2ed;border-radius:12px;background:#fff;padding:12px;cursor:pointer;min-width:0}
+.bh-record-picker button[aria-pressed=true] {border-color:#126abd;background:#edf5ff;box-shadow:inset 0 0 0 1px #126abd}
+.bh-record-categories button {flex:1 1 150px;display:flex;align-items:center;gap:9px;font-weight:600}
+.bh-record-icon {font-size:20px;line-height:1;flex-shrink:0;color:#126abd}
+.bh-record-picker button:focus-visible {outline:3px solid #126abd;outline-offset:2px}
+.bh-record-panel h3 {margin:0 0 10px}.bh-record-panel .gcp-financial-country {width:100%;box-sizing:border-box}
+.bh-record-panel .gcp-financial-profile-grid {display:block}
+.bh-record-panel .gcp-financial-profile>header {display:none}
+.bh-record-panel .gcp-financial-country>h4 {margin-bottom:14px}
+.bh-record-panel .gcp-financial-country>h4>small {display:none}
+.bh-compact-reliability {margin:12px 0}.bh-compact-reliability summary {cursor:pointer;font-weight:600;color:#126abd;padding:10px 0}
+.bh-passport .bh-route {gap:12px}.bh-passport .bh-passport-top h1 {font-size:clamp(1.25rem,3vw,1.65rem)}
+@media(max-width:520px){.bh-record-categories button{flex-basis:40%}.bh-record-countries button{flex:1 1 120px}}
+@media print {.simple-dashboard.gcp-compact {display:block!important;min-height:0!important;height:auto!important}.simple-dashboard.gcp-compact>.simple-card,.simple-dashboard.gcp-compact>.passport-navigation{margin:0 0 12px!important;break-inside:auto!important;page-break-inside:auto!important}.bh-record-picker{break-inside:avoid}}

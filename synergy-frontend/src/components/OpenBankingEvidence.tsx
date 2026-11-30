@@ -1,3 +1,5 @@
+import { accountCategory, borrowerAccountName } from "../lib/borrowerTerminology";
+import type { RecordCategory } from "../lib/borrowerTerminology";
 import { useEffect, useMemo, useState } from "react";
 import { getPlaidConnections, getPlaidFinancialSummary } from "../api/plaid";
 import type { PlaidConnectionResult, PlaidFinancialSummary } from "../api/plaid";
@@ -33,7 +35,7 @@ function accountType(type?: string, subtype?: string) {
     .filter(Boolean).join(" · ");
 }
 
-export default function OpenBankingEvidence({ passportId, defaultOpen = false }: { passportId: string; defaultOpen?: boolean }) {
+export default function OpenBankingEvidence({ passportId, defaultOpen = false, borrower = false, category }: { passportId: string; defaultOpen?: boolean; borrower?: boolean; category?: RecordCategory }) {
   const [connections, setConnections] = useState<PlaidConnectionResult[]>([]);
   const [summary, setSummary] = useState<PlaidFinancialSummary | null>(null);
   const [loading, setLoading] = useState(false);
@@ -68,7 +70,7 @@ export default function OpenBankingEvidence({ passportId, defaultOpen = false }:
       setSummary(financialSummary);
       setLoaded(true);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Unable to load open-banking details.");
+      setError(borrower ? "Unable to load financial accounts. Please try again." : caught instanceof Error ? caught.message : "Unable to load open-banking details.");
     } finally {
       setLoading(false);
     }
@@ -80,11 +82,11 @@ export default function OpenBankingEvidence({ passportId, defaultOpen = false }:
   return <details className="open-banking-evidence" open={defaultOpen || undefined} onToggle={(event) => {
     if ((event.currentTarget as HTMLDetailsElement).open) void load();
   }}>
-    <summary>{defaultOpen ? "Cash flow and connected accounts" : "View financial-account summary"}</summary>
+    <summary>{category && category !== "banking" ? "View connected accounts" : defaultOpen ? "Cash flow and connected accounts" : "View financial-account summary"}</summary>
     <div className="open-banking-content">
       {loading && <p className="audit-muted">Loading financial-account evidence…</p>}
       {error && <div className="alert-error">{error}</div>}
-      {summary && <>
+      {summary && (!category || category === "banking") && <>
         <div className="bank-metric-grid">
           <div><span>Complete months analyzed</span><b>{summary.completeMonthsAnalyzed}</b></div>
           <div><span>Average identified income</span><b>{money(summary.averageMonthlyDetectedIncome, summary.currencyCode)}/month</b></div>
@@ -103,14 +105,14 @@ export default function OpenBankingEvidence({ passportId, defaultOpen = false }:
         </div>
         <p className="evidence-period">Analysis period: {shortDate(summary.coverageStart)} – {shortDate(summary.coverageEnd)}</p>
         <p className="analysis-scope-note"><b>{summary.depositoryAccounts} deposit accounts</b> contained eligible transaction history for the cash-flow analysis. Other connected credit, loan and investment accounts are listed for context but are not treated as cash-flow accounts.</p>
-        <section><h4>Connected financial institutions</h4>
-        <div className="institution-list">{institutions.map((institution) => <details key={institution.name}>
+        <section><h4>Connected financial institutions</h4>{category && category !== "banking" && !accounts.some(a => accountCategory(a.type) === category) && <p>No connected accounts reported in this category.</p>}
+        <div className="institution-list">{institutions.map((institution) => ({...institution, accounts: institution.accounts.filter(a => !category || category === "banking" || accountCategory(a.type) === category)})).filter(i => i.accounts.length > 0).map((institution, index) => <details key={`${institution.name}-${index}`}>
           <summary><span><b>{institution.name}</b><small>{institution.accounts.length} connected accounts</small></span><em>View accounts</em></summary>
           <div className="connected-account-list">{institution.accounts.map((account) => {
             const currency = account.balances?.iso_currency_code;
             const liability = account.type === "loan" || account.type === "credit";
             return <article key={`${institution.name}-${account.account_id}`}>
-              <div><b>{accountName(account.name)}</b><small>{accountType(account.type, account.subtype)}</small></div>
+              <div><b>{borrower ? borrowerAccountName(account.name) : accountName(account.name)}</b><small>{accountType(account.type, account.subtype)}</small></div>
               <div><span>{account.mask ? `Account ending ${account.mask}` : "Masked account"}</span></div>
               <div><span>{liability ? "Reported amount owed" : "Reported balance"}</span><b>{money(account.balances?.current, currency)}</b></div>
             </article>;

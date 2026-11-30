@@ -1,4 +1,5 @@
 import type { FinancialEvidenceSummary } from "../api/passport";
+import { borrowerSource } from "../lib/borrowerTerminology";
 import { observationAge } from "../lib/observationAge";
 import { countryCode } from "../lib/countryRecords";
 
@@ -14,7 +15,7 @@ export default function AssessmentEvidenceNotice({ evidence, publishedAt, testEv
     <h4>{borrower ? "Last recorded banking activity" : "Banking information age at publication"}</h4>
     {rows.length ? rows.map((r, i) => {
       const days = observationAge(r.metrics.coverageEnd, publishedAt);
-      return <p key={`${countryCode(r.countryCode)}-${r.provider}-${i}`}><b>{countryCode(r.countryCode)} · {r.provider}: </b>{days == null ? "Observation date unavailable" : `${days} days since last recorded activity (${r.metrics.coverageEnd})`}</p>;
+      return <p key={`${countryCode(r.countryCode)}-${r.provider}-${i}`}><b>{countryCode(r.countryCode)} · {borrower ? borrowerSource("CASHFLOW") : r.provider}: </b>{days == null ? "Observation date unavailable" : `${days} days since last recorded activity${borrower ? " at publication" : ""} (${r.metrics.coverageEnd})`}</p>;
     }) : <p>No published banking information.</p>}
     <p>Credit and identity observation dates may be incomplete; retrieval dates alone do not establish freshness.</p>
     <h4>Repayment information</h4>
