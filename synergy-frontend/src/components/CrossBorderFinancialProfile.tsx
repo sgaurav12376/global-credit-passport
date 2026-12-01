@@ -26,15 +26,15 @@ export default function CrossBorderFinancialProfile({ evidence, origin, destinat
       <small className="gcp-bank-heading">Banking and cash flow</small>
       {!rows.some(r => countryCode(r.countryCode) === code) && <p className="gcp-empty">No published financial evidence.</p>}
       {rows.filter(r => countryCode(r.countryCode) === code).map((r,i) => <div className="gcp-financial-source" key={`${r.provider}-${r.sourceSystem}-${i}`}>
-        <p className="gcp-source-label">{borrower ? borrowerSource("CASHFLOW") : r.provider} · {environments[r.evidenceEnvironment] || environments.UNKNOWN}</p>
+        <p className="gcp-source-label">{borrower ? borrowerSource("CASHFLOW") : `${r.provider} · ${environments[r.evidenceEnvironment] || environments.UNKNOWN}`}</p>
         {!r.currencyCode ? <p className="gcp-financial-caution">Published currency unconfirmed. Metrics withheld.</p> : <>
-          <div className="gcp-income"><small>Identified monthly income</small><strong>{money(r.metrics.averageMonthlyIncome,r.currencyCode)}</strong></div>
-          <dl><div><dt>Observed debt repayments</dt><dd>{money(r.metrics.averageMonthlyDebtPayments,r.currencyCode)}</dd></div><div><dt>Observed net cash flow</dt><dd>{money(r.metrics.averageMonthlyNetCashflow,r.currencyCode)}</dd></div><div><dt>Income stability</dt><dd>{percent(r.metrics.incomeStabilityPercent)}</dd></div></dl>
+          {borrower ? <div className="bh-metric-cards">{[["Identified monthly income",money(r.metrics.averageMonthlyIncome,r.currencyCode)],["Recorded monthly outflows",money(r.metrics.averageMonthlyOutflows,r.currencyCode)],["Observed debt repayments",money(r.metrics.averageMonthlyDebtPayments,r.currencyCode)],["Observed net cash flow",money(r.metrics.averageMonthlyNetCashflow,r.currencyCode)],["Income stability",percent(r.metrics.incomeStabilityPercent)]].map(([label,value]) => <div key={label}><small>{label}</small><b>{value}</b></div>)}</div> : <div className="gcp-income"><small>Identified monthly income</small><strong>{money(r.metrics.averageMonthlyIncome,r.currencyCode)}</strong></div>}
+          {!borrower && <dl><div><dt>Observed debt repayments</dt><dd>{money(r.metrics.averageMonthlyDebtPayments,r.currencyCode)}</dd></div><div><dt>Observed net cash flow</dt><dd>{money(r.metrics.averageMonthlyNetCashflow,r.currencyCode)}</dd></div><div><dt>Income stability</dt><dd>{percent(r.metrics.incomeStabilityPercent)}</dd></div></dl>}
         </>}
-        <details className="gcp-financial-details"><summary>Evidence details</summary><p>{r.metrics.coverageStart || "Unknown"} – {r.metrics.coverageEnd || "Unknown"} · {r.metrics.completeMonthsAnalyzed ?? "Unknown"} complete months</p>{r.currencyCode && <dl><div><dt>Monthly outflows</dt><dd>{money(r.metrics.averageMonthlyOutflows,r.currencyCode)}</dd></div><div><dt>Observed debt / income</dt><dd>{percent(r.metrics.debtToIncomePercent)}</dd></div><div><dt>Net cash flow / income</dt><dd>{percent(r.metrics.netCashflowToIncomePercent)}</dd></div></dl>}</details>
+        <details className="gcp-financial-details"><summary>{borrower ? "Information details" : "Evidence details"}</summary><p>{r.metrics.coverageStart || "Unknown"} – {r.metrics.coverageEnd || "Unknown"} · {r.metrics.completeMonthsAnalyzed ?? "Unknown"} complete months</p>{r.currencyCode && <dl><div><dt>Monthly outflows</dt><dd>{money(r.metrics.averageMonthlyOutflows,r.currencyCode)}</dd></div><div><dt>Observed debt / income</dt><dd>{percent(r.metrics.debtToIncomePercent)}</dd></div><div><dt>Net cash flow / income</dt><dd>{percent(r.metrics.netCashflowToIncomePercent)}</dd></div></dl>}</details>
       </div>)}
       </>}
-      {details?.(code)}
+      {borrower && category === "loans" && rows.filter(r => countryCode(r.countryCode) === code).map((r,i) => <div className="bh-metric-cards" key={i}><div><small>Observed monthly debt repayments · published information</small><b>{money(r.metrics.averageMonthlyDebtPayments,r.currencyCode)}</b></div></div>)}{details?.(code)}
     </article>)}</div>
     <p className="gcp-financial-footnote">Currencies are kept separate. Missing evidence is not scored as zero.</p>
   </section>;

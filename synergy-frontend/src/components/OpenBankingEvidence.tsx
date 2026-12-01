@@ -36,6 +36,7 @@ function accountType(type?: string, subtype?: string) {
 }
 
 export default function OpenBankingEvidence({ passportId, defaultOpen = false, borrower = false, category }: { passportId: string; defaultOpen?: boolean; borrower?: boolean; category?: RecordCategory }) {
+  const direct = borrower && Boolean(category);
   const [connections, setConnections] = useState<PlaidConnectionResult[]>([]);
   const [summary, setSummary] = useState<PlaidFinancialSummary | null>(null);
   const [loading, setLoading] = useState(false);
@@ -64,7 +65,7 @@ export default function OpenBankingEvidence({ passportId, defaultOpen = false, b
     try {
       const [connectionResults, financialSummary] = await Promise.all([
         getPlaidConnections(passportId),
-        getPlaidFinancialSummary(passportId),
+        direct && category !== "banking" ? Promise.resolve(null) : getPlaidFinancialSummary(passportId),
       ]);
       setConnections(connectionResults);
       setSummary(financialSummary);
@@ -77,8 +78,25 @@ export default function OpenBankingEvidence({ passportId, defaultOpen = false, b
   }
 
   useEffect(() => { setLoaded(false); setConnections([]); setSummary(null); }, [passportId]);
-  useEffect(() => { if (defaultOpen) void load(); }, [defaultOpen, passportId]);
+  useEffect(() => { if (defaultOpen || direct) void load(); }, [defaultOpen, passportId, direct]);
 
+  if (direct) {
+    const selected = institutions.map(i => ({...i, accounts: i.accounts.filter(a => category === "banking" || accountCategory(a.type) === category)})).filter(i => i.accounts.length > 0);
+    const count = selected.reduce((n,i) => n + i.accounts.length, 0);
+    return <section className="bh-direct-accounts" aria-label="Connected accounts">
+      <h4>{category === "banking" ? "Connected banking information" : "Reported accounts"}</h4>
+      <p className="bh-muted">Current account information may differ from the published passport.</p>
+      {loading && <p>Loading connected accounts…</p>}
+      {error && <div role="alert">{error} <button type="button" onClick={() => void load()}>Retry</button></div>}
+      {loaded && <>
+        <div className="bh-metric-cards"><div><small>{category === "banking" ? "Connected accounts" : "Reported accounts in this category"}</small><b>{count}</b></div><div><small>Financial institution connections</small><b>{selected.length}</b></div>{category === "banking" && summary && <><div><small>Transactions analyzed</small><b>{summary.analyzedTransactions}</b></div><div><small>Complete months analyzed</small><b>{summary.completeMonthsAnalyzed}</b></div></>}</div>
+        {category === "banking" && summary && <p>Activity: {shortDate(summary.coverageStart)} – {shortDate(summary.coverageEnd)}. {summary.partialMonthsExcluded} incomplete months not included; {summary.depositoryAccounts} deposit accounts used for cash-flow analysis.</p>}
+        {!count && <p>No connected accounts reported in this category.</p>}
+        <div className="institution-list">{selected.map((institution,index) => <details key={`${institution.name}-${index}`}><summary><span><b>{institution.name}</b><small>{institution.accounts.length} reported accounts</small></span><em>View accounts</em></summary><div className="connected-account-list">{institution.accounts.map((account,i) => <article key={`${account.account_id}-${i}`}><div><b>{borrowerAccountName(account.name)}</b><small>{accountType(account.type,account.subtype)}</small></div><div><span>{account.mask ? `Account ending ${account.mask}` : "Masked account"}</span></div><div><span>{account.type === "loan" || account.type === "credit" ? "Reported amount owed" : "Reported balance"}</span><b>{money(account.balances?.current,account.balances?.iso_currency_code)}</b></div></article>)}</div></details>)}</div>
+        <p className="borrower-audit-note">Reported accounts may overlap. Amounts require a confirmed currency. Raw transactions and full account numbers are not shared with lenders.</p>
+      </>}
+    </section>;
+  }
   return <details className="open-banking-evidence" open={defaultOpen || undefined} onToggle={(event) => {
     if ((event.currentTarget as HTMLDetailsElement).open) void load();
   }}>
