@@ -71,7 +71,8 @@ public class PlaidFinancialSummaryService {
         observedNet,
         incomeStability(completeMonths),
         monthly,
-        currency
+        currency,
+        itemIds == null ? null : FinancialIntelligenceReader.read(jdbcTemplate, borrowerId, itemIds)
     );
   }
 
@@ -256,9 +257,24 @@ public class PlaidFinancialSummaryService {
       BigDecimal averageMonthlyObservedNetCashflow,
       BigDecimal incomeStabilityPercent,
       List<MonthlyCashflow> monthlyCashflow,
-      String currencyCode
+      String currencyCode,
+      FinancialIntelligence.Result financialIntelligence
   ) {
     // Existing callers and historical fixtures remain source compatible.
+    public FinancialSummary(UUID borrowerId, int institutionConnections, int depositoryAccounts,
+        int analyzedTransactions, LocalDate coverageStart, LocalDate coverageEnd,
+        int calendarMonthsObserved, int completeMonthsAnalyzed, int partialMonthsExcluded,
+        BigDecimal averageMonthlyDetectedIncome, BigDecimal averageMonthlyInterestIncome,
+        BigDecimal averageMonthlyRefundsOtherCredits, BigDecimal averageMonthlyOutflows,
+        BigDecimal averageMonthlyDebtPayments, BigDecimal averageMonthlySustainableNetCashflow,
+        BigDecimal averageMonthlyObservedNetCashflow, BigDecimal incomeStabilityPercent,
+        List<MonthlyCashflow> monthlyCashflow, String currencyCode) {
+      this(borrowerId, institutionConnections, depositoryAccounts, analyzedTransactions,
+          coverageStart, coverageEnd, calendarMonthsObserved, completeMonthsAnalyzed, partialMonthsExcluded,
+          averageMonthlyDetectedIncome, averageMonthlyInterestIncome, averageMonthlyRefundsOtherCredits,
+          averageMonthlyOutflows, averageMonthlyDebtPayments, averageMonthlySustainableNetCashflow,
+          averageMonthlyObservedNetCashflow, incomeStabilityPercent, monthlyCashflow, currencyCode, null);
+    }
     public FinancialSummary(UUID borrowerId, int institutionConnections, int depositoryAccounts,
         int analyzedTransactions, LocalDate coverageStart, LocalDate coverageEnd,
         int calendarMonthsObserved, int completeMonthsAnalyzed, int partialMonthsExcluded,

@@ -442,24 +442,30 @@ public class PassportService {
   }
 
   private Optional<EntrustVerification> effectiveVerification(UUID userId, Passport passport) {
-    return effectiveVerification(userId, passport, 0);
-  }
-
-  private Optional<EntrustVerification> effectiveVerification(
-      UUID userId, Passport passport, int depth
-  ) {
-    var current = entrustVerificationRepo
-        .findFirstByBorrowerIdAndPassportIdOrderByCreatedAtDesc(userId, passport.getId());
-    if (current.isPresent()) return current;
-    if (depth >= 10 || passport.getSupersedesPassportId() == null
-        || "REQUIRES_REVERIFICATION".equals(passport.getIdentityStatus())) {
-      return Optional.empty();
+    // Follow only borrower-owned, identity-compatible versions. Detect cycles
+    // rather than invalidating identity after an arbitrary number of updates.
+    var visited = new java.util.HashSet<UUID>();
+    Passport cursor = passport;
+    while (cursor.getId() != null && visited.add(cursor.getId())) {
+      var current = entrustVerificationRepo
+          .findFirstByBorrowerIdAndPassportIdOrderByCreatedAtDesc(userId, cursor.getId());
+      // A newer recorded run takes precedence, even if it cannot yet publish.
+      if (current.isPresent()) return current;
+      if (cursor.getSupersedesPassportId() == null
+          || "REQUIRES_REVERIFICATION".equals(cursor.getIdentityStatus())) {
+        return Optional.empty();
+      }
+      var parent = passportRepo.findByIdAndUserId(cursor.getSupersedesPassportId(), userId);
+      if (parent.isEmpty()) return Optional.empty();
+      Passport previous = parent.get();
+      if (!sameIdentityName(previous.getFullName(), cursor.getFullName())
+          || !Objects.equals(previous.getDob(), cursor.getDob())
+          || !Objects.equals(previous.getResidenceCountry(), cursor.getResidenceCountry())) {
+        return Optional.empty();
+      }
+      cursor = previous;
     }
-    return passportRepo.findByIdAndUserId(passport.getSupersedesPassportId(), userId)
-        .filter(parent -> sameIdentityName(parent.getFullName(), passport.getFullName()))
-        .filter(parent -> Objects.equals(parent.getDob(), passport.getDob()))
-        .filter(parent -> Objects.equals(parent.getResidenceCountry(), passport.getResidenceCountry()))
-        .flatMap(parent -> effectiveVerification(userId, parent, depth + 1));
+    return Optional.empty();
   }
 
   @Transactional(readOnly = true)

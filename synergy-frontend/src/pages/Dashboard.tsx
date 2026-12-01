@@ -6,6 +6,7 @@ import { getAccessToken, logout } from "../auth/auth";
 import PassportSharing from "../components/PassportSharing";
 import OpenBankingEvidence from "../components/OpenBankingEvidence";
 import CrossBorderFinancialProfile from "../components/CrossBorderFinancialProfile";
+import FinancialIntelligencePanel from "../components/FinancialIntelligencePanel";
 import AssessmentEvidenceNotice from "../components/AssessmentEvidenceNotice";
 import { borrowerFactorGroup, borrowerFactorLabel } from "../lib/borrowerAssessment";
 import "../components/BorrowerAssessment.css";
@@ -276,7 +277,8 @@ export default function Dashboard() {
             </>}
           </>}/>
           {recordCategory !== "credit" && recordCategory !== "banking" && <p>Consolidated balances and required repayments are not established. {selectedCountry !== countryCode(financialEvidence.destination) ? "Connected account details are not available for this country." : "Reported accounts are shown above when available."}</p>}</div>
-          <p className="records-footnote">The lender applies its own underwriting policy.</p>
+          {selectedCountry === "US" && selectedCountry === countryCode(financialEvidence.destination) && ["banking","loans","assets"].includes(recordCategory) && <FinancialIntelligencePanel value={output.document.financialIntelligence} category={recordCategory}/>}
+          <p className="records-footnote">Lending decisions remain with the lender.</p>
           <div className="tab-next-action"><button type="button" onClick={() => setDashboardView("score")}>Continue to financial assessment</button></div>
         </div>}
         {dashboardView === "score" && !output.document.riskAssessment && <p>No assessment available yet.</p>}
@@ -304,7 +306,7 @@ export default function Dashboard() {
             })}
             {!assessmentDimensions.length && <p>No assessment factors are available yet.</p>}
           </div>
-          <p className="risk-disclosure">Your profile index summarizes available financial information. It is not a credit score or a loan decision. Missing information is not scored as zero.</p>
+          <p className="risk-disclosure">Profile index is not a credit score or lending decision. Missing information is not scored as zero.</p>
           <p className="risk-disclosure">Total required repayments and overseas obligations are not confirmed. Overall affordability is not established.</p><details className="bh-compact-reliability"><summary>Information reliability and limitations</summary><AssessmentEvidenceNotice evidence={output.document.financialEvidenceSummary} publishedAt={output.createdAt} testEvidence={testEvidence} borrower/></details>
           <details className="technical-methodology"><summary>How to understand your profile</summary><div className="technical-methodology-content"><p>Review your country records and contact the relevant provider if information is inaccurate. Original credit scores keep their own scales.</p><p>Positive indicators describe only the records analyzed. They do not establish that you can afford a loan.</p></div></details>
           <div className="tab-next-action"><button type="button" onClick={() => setDashboardView("sharing")}>{currentApplication ? "Review lender activity" : "View applications"}</button></div>

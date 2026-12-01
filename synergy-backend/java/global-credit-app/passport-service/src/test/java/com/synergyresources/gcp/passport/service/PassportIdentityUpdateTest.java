@@ -228,6 +228,74 @@ class PassportIdentityUpdateTest {
     verify(draft).setStatus("ACTIVE");
   }
 
+  @Test
+  void longIdentityLineageCanPublish() { exerciseLineage("long", true); }
+  @Test
+  void changedNameBlocksInheritance() { exerciseLineage("name", false); }
+  @Test
+  void changedDobBlocksInheritance() { exerciseLineage("dob", false); }
+  @Test
+  void changedResidenceBlocksInheritance() { exerciseLineage("residence", false); }
+  @Test
+  void reverificationBlocksInheritance() { exerciseLineage("reverify", false); }
+  @Test
+  void cyclicLineageBlocksInheritance() { exerciseLineage("cycle", false); }
+  @Test
+  void missingOrForeignParentBlocksInheritance() { exerciseLineage("missing", false); }
+  @Test
+  void newerIncompleteRunBlocksInheritance() { exerciseLineage("pending", false); }
+
+  private void exerciseLineage(String scenario, boolean publish) {
+    UUID borrower = UUID.randomUUID();
+    var repo = mock(PassportRepo.class);
+    var connections = mock(PassportPlaidConnectionRepo.class);
+    var entrust = mock(EntrustVerificationRepo.class);
+    var snapshots = mock(PlaidFinancialSnapshotService.class);
+    var outputs = mock(PassportOutputService.class);
+    var ids = java.util.stream.IntStream.range(0, 15).mapToObj(i -> UUID.randomUUID()).toList();
+    var chain = new java.util.ArrayList<Passport>();
+    for (int i = 0; i < ids.size(); i++) {
+      UUID id = ids.get(i);
+      Passport node = passport(id, i+1 < ids.size() ? ids.get(i+1) : null);
+      chain.add(node);
+      when(repo.findByIdAndUserId(id, borrower)).thenReturn(Optional.of(node));
+      when(entrust.findFirstByBorrowerIdAndPassportIdOrderByCreatedAtDesc(borrower, id))
+          .thenReturn(Optional.empty());
+    }
+    var verified = new EntrustVerification();
+    verified.setStatus("APPROVED");
+    when(entrust.findFirstByBorrowerIdAndPassportIdOrderByCreatedAtDesc(borrower, ids.get(14)))
+        .thenReturn(Optional.of(verified));
+    Passport middle = chain.get(5);
+    switch (scenario) {
+      case "name" -> when(middle.getFullName()).thenReturn("Different Name");
+      case "dob" -> when(middle.getDob()).thenReturn(LocalDate.of(1991, 1, 1));
+      case "residence" -> when(middle.getResidenceCountry()).thenReturn("IN");
+      case "reverify" -> when(middle.getIdentityStatus()).thenReturn("REQUIRES_REVERIFICATION");
+      case "cycle" -> when(middle.getSupersedesPassportId()).thenReturn(ids.get(2));
+      case "missing" -> when(repo.findByIdAndUserId(ids.get(6), borrower)).thenReturn(Optional.empty());
+      case "pending" -> {
+        var pending = new EntrustVerification(); pending.setStatus("IN_PROGRESS");
+        when(entrust.findFirstByBorrowerIdAndPassportIdOrderByCreatedAtDesc(borrower, ids.get(5)))
+            .thenReturn(Optional.of(pending));
+      }
+      default -> { }
+    }
+    UUID draft = ids.get(0);
+    when(connections.existsByBorrowerIdAndPassportIdAndActiveTrue(borrower, draft)).thenReturn(true);
+    when(outputs.create(borrower, chain.get(0), true, verified)).thenReturn(mock(PassportOutput.class));
+    var service = new PassportService(repo, mock(PassportSourceRepo.class), snapshots, connections,
+        mock(SurepassCreditReportRepo.class), mock(CrsCreditReportRepo.class), mock(NormalizedEvidenceRepo.class),
+        outputs, entrust, true);
+    if (publish) {
+      service.generate(borrower, draft);
+      verify(outputs).create(borrower, chain.get(0), true, verified);
+    } else {
+      org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class, () -> service.generate(borrower, draft));
+      org.mockito.Mockito.verifyNoInteractions(outputs, snapshots);
+    }
+  }
+
   private Passport passport(UUID id, UUID supersedesId) {
     Passport passport = mock(Passport.class);
     when(passport.getId()).thenReturn(id);

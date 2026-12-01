@@ -325,6 +325,9 @@ public class PassportShareService {
         source.path("normalizedEvidence")
     ));
     report.set("financialEvidenceSummary", FinancialEvidenceSummary.from(objectMapper, source));
+    // Copy the aggregate from the immutable authorized output; never query live accounts here.
+    var supplemental = FinancialIntelligencePublication.from(objectMapper, source.path("financialIntelligence"));
+    if (supplemental != null) report.set("financialIntelligence", supplemental);
     return report;
   }
 

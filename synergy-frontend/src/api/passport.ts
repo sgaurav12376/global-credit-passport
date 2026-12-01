@@ -1,3 +1,4 @@
+import type { FinancialIntelligence } from "../lib/financialIntelligence";
 import { getAccessToken } from "../auth/auth";
 
 const API_BASE =
@@ -107,6 +108,7 @@ export type PassportOutput = {
       sufficientForRiskAssessment: boolean;
     };
     financialEvidenceSummary?: FinancialEvidenceSummary[];
+    financialIntelligence?: FinancialIntelligence;
     normalizedEvidence?: Array<{
       evidenceId?: string;
       domain: string;
@@ -371,6 +373,7 @@ export type SharedPassport = {
       nativeMaximum?: number;
     }>;
     financialEvidenceSummary?: FinancialEvidenceSummary[];
+    financialIntelligence?: FinancialIntelligence;
     riskAssessment: NonNullable<PassportOutput["document"]["riskAssessment"]>;
   };
 };

@@ -196,6 +196,17 @@ public class PassportOutputService {
     });
 
     document.set("financialEvidenceSummary", FinancialEvidenceSummary.from(objectMapper, document));
+    // Independent aggregate snapshot, not a risk-assessment input. Limit to the existing US Plaid pilot.
+    if (plaid != null && "US".equalsIgnoreCase(passport.getDestCountry())) {
+      var supplemental = plaid.getSummary().path("financialIntelligence");
+      if (com.synergyresources.gcp.passport.plaid.FinancialIntelligence.supportedVersion(supplemental.path("methodology").asText())
+          && supplemental.path("currencies").isArray()
+          && java.util.stream.StreamSupport.stream(document.path("financialEvidenceSummary").spliterator(), false)
+             .anyMatch(r -> "US".equals(r.path("countryCode").asText()) && "PLAID".equals(r.path("provider").asText()))) {
+        var projected = FinancialIntelligencePublication.from(objectMapper, supplemental);
+        if (projected != null) document.set("financialIntelligence", projected);
+      }
+    }
 
     PassportOutput output = new PassportOutput();
     output.setBorrowerId(borrowerId);

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import CrossBorderFinancialProfile from "../components/CrossBorderFinancialProfile";
+import FinancialIntelligencePanel from "../components/FinancialIntelligencePanel";
 import AssessmentEvidenceNotice from "../components/AssessmentEvidenceNotice";
 import { countryCode, countryRecords } from "../lib/countryRecords";
 import { countryFlag } from "../lib/borrowerTerminology";
@@ -210,7 +211,7 @@ export default function LenderPassport() {
       <p className="lender-consent-note">Shared by the borrower for {share.purpose}. Published {new Date(share.publishedAt).toLocaleString()}.</p>
     </section>
     <div className="simulation-warning gcp-mode lw-disclosure"><b>{testEvidence ? "Test report — not for lending" : "Pilot assessment — not a lending decision"}</b><details><summary>Evidence status</summary><p>{testEvidence ? testEvidenceDescriptions.join(". ") : "Production assurance has not been established by this pilot report."}</p></details><p className="gcp-print-evidence">{testEvidence ? testEvidenceDescriptions.join(". ") : "Production assurance not established."}</p></div>
-    <p className="lw-print-guidance">For PDF sharing, turn off browser Headers and footers in the print dialog to exclude the access URL. Review actions and private notes are excluded from printing.</p>
+    <p className="lw-print-guidance">PDF export: disable browser Headers and footers to protect the access URL.</p>
     <nav className="lw-nav" aria-label="Lender workspace sections">{lenderTabs.map(item=><button type="button" key={item.key} aria-current={tab===item.key?"page":undefined} onClick={()=>setTab(item.key)}><FinanceIcon name={item.icon}/><span>{item.label}</span></button>)}</nav>
     <div className="lw-panel" hidden={tab!=="overview"} aria-label="Executive overview">
     <section className="simple-card lender-decision-summary">
@@ -226,10 +227,10 @@ export default function LenderPassport() {
       </div>
       <p className="lender-decision-note">Profile index is not a credit score or approval recommendation.</p>
     </section>
-    <section className="simple-card lw-limitations"><h3>Key information gaps</h3><p>Overall affordability is not established. Required contractual repayments, continuing overseas obligations and account overlap require further review.</p><button className="text-button" type="button" onClick={()=>setTab("capacity")}>Review financial capacity</button><button className="text-button" type="button" onClick={()=>setTab("review")}>Open application review ({documentRequests.length} document requests)</button></section>
+    <section className="simple-card lw-limitations"><h3>Key information gaps</h3><p>Affordability not established. Review contractual repayments, overseas obligations and possible account overlap.</p><button className="text-button" type="button" onClick={()=>setTab("capacity")}>Review financial capacity</button><button className="text-button" type="button" onClick={()=>setTab("review")}>Open application review ({documentRequests.length} document requests)</button></section>
     </div>
     <div className="lw-panel lw-records" hidden={tab!=="records"} aria-label="Country financial records">
-    <h2>Country financial records</h2><p>Original bureau scores and published records by country.</p>
+    <h2>Country financial records</h2><p>Original bureau scores by country.</p>
     <div className="lw-countries" role="group" aria-label="Country filter"><button type="button" aria-pressed={!selectedCountry} onClick={()=>setRecordCountry("")}>All countries</button>{countries.map(c=><button type="button" key={c.code} aria-pressed={selectedCountry===c.code} onClick={()=>setRecordCountry(c.code)}>{countryFlag(c.code)} {lenderCountryName(c.code)}</button>)}</div>
     {countries.map(c=><div className="lw-country" key={c.code} hidden={Boolean(selectedCountry)&&selectedCountry!==c.code}><CrossBorderFinancialProfile category="credit" selectedCountry={c.code} evidence={report.financialEvidenceSummary} origin={report.corridor.originCountry} destination={report.corridor.destinationCountry} credit={countryCredit} details={code => <>
       {risk.assessmentEvidence && countryCode(risk.assessmentEvidence.countryCode) === code && <p className="gcp-primary-record">Primary assessment record: {friendlyBureauLabel(risk.assessmentEvidence.sourceSystem)} · {risk.assessmentEvidence.completenessPercent}% complete. Individual factors may use eligible fallback evidence.</p>}
@@ -237,9 +238,10 @@ export default function LenderPassport() {
     </>}/></div>)}
     </div>
     <div className="lw-panel lw-capacity" hidden={tab!=="capacity"} aria-label="Financial capacity">
-      <h2>Financial capacity</h2><p>Published monthly financial activity by country and source. Amounts are not consolidated across currencies.</p>
+      <h2>Financial capacity</h2>
       <CrossBorderFinancialProfile category="banking" evidence={report.financialEvidenceSummary} origin={report.corridor.originCountry} destination={report.corridor.destinationCountry} credit={countryCredit}/>
-      <section className="simple-card lw-limitations"><h3>Outstanding financial information</h3><dl>{["Total outstanding debt","Required monthly repayments","Continuing overseas obligations","Overall affordability"].map(label=><div key={label}><dt>{label}</dt><dd>Not established</dd></div>)}</dl><p>Observed repayments are not contractual repayments. No lending recommendation is made.</p></section>
+      {countryCode(report.corridor.destinationCountry) === "US" && <FinancialIntelligencePanel value={report.financialIntelligence}/>}
+      <section className="simple-card lw-limitations"><h3>Outstanding financial information</h3><dl>{["Total outstanding debt","Required monthly repayments","Continuing overseas obligations","Overall affordability"].map(label=><div key={label}><dt>{label}</dt><dd>Not established</dd></div>)}</dl><p>Observed repayments ≠ contractual repayments.</p></section>
     </div>
     <div className="lw-panel lw-review" hidden={tab!=="review"} aria-label="Application review">
     <section className="simple-card lender-review-card">
