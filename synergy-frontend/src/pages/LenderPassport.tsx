@@ -2,7 +2,24 @@ import { useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import CrossBorderFinancialProfile from "../components/CrossBorderFinancialProfile";
 import AssessmentEvidenceNotice from "../components/AssessmentEvidenceNotice";
-import { countryCode } from "../lib/countryRecords";
+import { countryCode, countryRecords } from "../lib/countryRecords";
+import { countryFlag } from "../lib/borrowerTerminology";
+import { FinanceIcon, ProfileRing } from "../components/BorrowerVisuals";
+import "../components/LenderWorkspace.css";
+
+const lenderTabs = [
+  {key:"overview", label:"Overview", icon:"overview"},
+  {key:"records", label:"Country records", icon:"credit"},
+  {key:"capacity", label:"Financial capacity", icon:"banking"},
+  {key:"risk", label:"Risk intelligence", icon:"score"},
+  {key:"audit", label:"Verification & audit", icon:"audit"},
+  {key:"review", label:"Application review", icon:"sharing"},
+] as const;
+type LenderTab = typeof lenderTabs[number]["key"];
+function lenderCountryName(code: string) {
+  try { return new Intl.DisplayNames(["en"], {type:"region"}).of(code) || code; }
+  catch { return code; }
+}
 import type { CountryCreditRecord } from "../lib/countryRecords";
 import { createLenderDocumentRequest, getLenderDocumentRequests, getSharedPassport, getSharedPassportReview, lenderDocumentDownloadUrl, subscribeLenderReviewEvents, updateLenderDocumentStatus, updateSharedPassportReview } from "../api/passport";
 import type { ReviewDocumentRequest, ReviewOutcome, ReviewStatus, SharedPassport } from "../api/passport";
@@ -22,6 +39,20 @@ function reviewStatusLabel(status: ReviewStatus) {
 
 export default function LenderPassport() {
   const { token } = useParams();
+  const [tab,setTab] = useState<LenderTab>("overview");
+  const [recordCountry,setRecordCountry] = useState("");
+  const reportRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    let previous: Array<[HTMLDetailsElement,boolean]> = [];
+    const before = () => {
+      if (previous.length) return;
+      previous = Array.from(reportRef.current?.querySelectorAll<HTMLDetailsElement>(".lw-panel:not(.lw-review) details, .lw-disclosure details") || []).map(d => [d,d.open]);
+      previous.forEach(([d]) => {d.open=true;});
+    };
+    const after = () => {previous.forEach(([d,open]) => {d.open=open;}); previous=[];};
+    window.addEventListener("beforeprint",before); window.addEventListener("afterprint",after);
+    return () => {window.removeEventListener("beforeprint",before); window.removeEventListener("afterprint",after); after();};
+  },[]);
   const [share, setShare] = useState<SharedPassport | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reviewStatus, setReviewStatus] = useState<ReviewStatus>("NOT_OPENED");
@@ -144,9 +175,9 @@ export default function LenderPassport() {
   const simulatedCredit = trace?.evidence.some((item) =>
     item.provider === "GCP_SIMULATOR" || item.sourceSystem === "CIBIL_SIMULATED");
   const evidenceEnvironment = report.evidenceEnvironment;
-  const testEvidence = evidenceEnvironment
+  const testEvidence = (report.financialEvidenceSummary || []).some(r => r.evidenceEnvironment === "SANDBOX" || r.evidenceEnvironment === "SYNTHETIC") || (evidenceEnvironment
     ? evidenceEnvironment.creditSimulated || Boolean(evidenceEnvironment.creditProviderTest) || Boolean(evidenceEnvironment.usCreditProviderTest) || evidenceEnvironment.openBankingSandbox || evidenceEnvironment.identitySandbox
-    : Boolean(simulatedCredit || report.identityVerification.sandboxSimulation);
+    : Boolean(simulatedCredit || report.identityVerification.sandboxSimulation));
   const testEvidenceDescriptions = [
     (evidenceEnvironment?.creditSimulated ?? simulatedCredit) ? `${report.corridor.originCountry} credit history is simulated` : null,
     evidenceEnvironment?.creditProviderTest ? `${report.corridor.originCountry} credit history uses provider test data` : null,
@@ -154,6 +185,7 @@ export default function LenderPassport() {
     evidenceEnvironment?.openBankingSandbox ? `${report.corridor.destinationCountry} open-banking information uses sandbox data` : null,
     (evidenceEnvironment?.identitySandbox ?? report.identityVerification.sandboxSimulation) ? "Identity verification uses a sandbox result" : null,
   ].filter(Boolean);
+  if (testEvidence && !testEvidenceDescriptions.length) testEvidenceDescriptions.push("Published evidence includes test information");
   const availableDimensions = risk.dimensions.filter((item) => item.available && item.score != null);
   const reviewDimensions = availableDimensions.filter((item) => (item.score ?? 0) < 70);
   const supportingDimensions = availableDimensions.filter((item) => (item.score ?? 0) >= 70);
@@ -168,32 +200,48 @@ export default function LenderPassport() {
     : risk.riskIndex >= 85 ? "Strong observed profile" : risk.riskIndex >= 70 ? "Mixed observed profile" : "Review indicated";
   const consistencyNeedsReview = risk.confidence.consistencyComponent < 70;
   const assessmentCategory = (score: number | null) => score == null ? "Not scored" : score < 70 ? "Needs review" : "Supporting indicator";
-  return <div className="page-bg workspace-bg"><main className="lender-report gcp-compact">
-    <header className="lender-report-header"><div><span className="brand-mark">GCP</span><b>Global Credit Passport</b></div><div className="lender-report-tools"><button className="text-button print-report-button" type="button" onClick={() => window.print()}>Print / Save PDF</button><span className="status-pill light">READ ONLY</span></div></header>
-    <section className="simple-card">
+  const countries = countryRecords(report.corridor.originCountry,report.corridor.destinationCountry,countryCredit,report.financialEvidenceSummary || []);
+  const selectedCountry = countries.some(c=>c.code===recordCountry) ? recordCountry : "";
+  return <div className="page-bg workspace-bg"><main ref={reportRef} className="lender-report gcp-compact lender-workspace">
+    <header className="lender-report-header"><div><span className="brand-mark">GCP</span><b>Global Credit Passport</b></div><div className="lender-report-tools"><button className="text-button print-report-button" type="button" onClick={() => window.print()}>Print / Save PDF</button><span className="status-pill light">Authorized access</span></div></header>
+    <section className="simple-card lw-subject">
       <span className="eyebrow">AUTHORIZED LENDER REPORT</span>
-      <div className="lender-subject"><div><h1>{report.subject.fullName}</h1><p>{report.corridor.originCountry} → {report.corridor.destinationCountry} · {words(report.corridor.purpose)}</p></div><div><small>Shared with</small><b>{share.recipientName}</b><small>Expires {new Date(share.expiresAt).toLocaleString()}</small></div></div>
+      <div className="lender-subject"><div><h1>{report.subject.fullName}</h1><p>{countryFlag(countryCode(report.corridor.originCountry))} {lenderCountryName(countryCode(report.corridor.originCountry))} → {countryFlag(countryCode(report.corridor.destinationCountry))} {lenderCountryName(countryCode(report.corridor.destinationCountry))} · {words(report.corridor.purpose)}</p></div><div><small>Shared with</small><b>{share.recipientName}</b><small>Expires {new Date(share.expiresAt).toLocaleString()}</small></div></div>
       <p className="lender-consent-note">Shared by the borrower for {share.purpose}. Published {new Date(share.publishedAt).toLocaleString()}.</p>
     </section>
-    <div className="simulation-warning gcp-mode"><b>{testEvidence ? "Test report — not for lending" : "Pilot assessment — not a lending decision"}</b><details><summary>Evidence status</summary><p>{testEvidence ? testEvidenceDescriptions.join(". ") : "Production assurance has not been established by this pilot report."}</p></details><p className="gcp-print-evidence">{testEvidence ? testEvidenceDescriptions.join(". ") : "Production assurance not established."}</p></div>
+    <div className="simulation-warning gcp-mode lw-disclosure"><b>{testEvidence ? "Test report — not for lending" : "Pilot assessment — not a lending decision"}</b><details><summary>Evidence status</summary><p>{testEvidence ? testEvidenceDescriptions.join(". ") : "Production assurance has not been established by this pilot report."}</p></details><p className="gcp-print-evidence">{testEvidence ? testEvidenceDescriptions.join(". ") : "Production assurance not established."}</p></div>
+    <p className="lw-print-guidance">For PDF sharing, turn off browser Headers and footers in the print dialog to exclude the access URL. Review actions and private notes are excluded from printing.</p>
+    <nav className="lw-nav" aria-label="Lender workspace sections">{lenderTabs.map(item=><button type="button" key={item.key} aria-current={tab===item.key?"page":undefined} onClick={()=>setTab(item.key)}><FinanceIcon name={item.icon}/><span>{item.label}</span></button>)}</nav>
+    <div className="lw-panel" hidden={tab!=="overview"} aria-label="Executive overview">
     <section className="simple-card lender-decision-summary">
-      <div className="lender-summary-heading"><div><span className="eyebrow">APPLICATION SUMMARY</span><h2>Review summary</h2></div><span className={`status-pill ${reviewStatus === "COMPLETED" ? "success" : "light"}`}>{reviewStatusLabel(reviewStatus)}</span></div>
+      <div className="lender-summary-heading"><div><span className="eyebrow">APPLICATION SUMMARY</span><h2>Executive summary</h2></div><span className={`status-pill ${reviewStatus === "COMPLETED" ? "success" : "light"}`}>{reviewStatusLabel(reviewStatus)}</span></div>
       <div className="lender-summary-metrics">
-        <div><small>GCP profile index</small><b>{risk.riskIndex ?? "—"}<em>/100</em></b><span>{profileLabel}</span></div>
-        <div><small>Evidence readiness</small><b>{risk.confidence.score}<em>%</em></b><span>Analytical readiness</span></div>
+        <div><small>GCP profile index</small><ProfileRing value={risk.riskIndex}/><span>{profileLabel}</span></div>
+        <div><small>Evidence readiness</small><b>{risk.confidence.score}<em>%</em></b><span>Usable evidence, not verification</span></div>
         <div className={consistencyNeedsReview ? "needs-review" : ""}><small>Bureau consistency</small><b>{risk.confidence.consistencyComponent}<em>%</em></b><span>{consistencyNeedsReview ? "Material differences require review" : "Records are consistent"}</span></div>
       </div>
       <div className="lender-indicator-grid">
         <section className="review-priorities"><span className="eyebrow">ITEMS TO REVIEW</span>{reviewDimensions.length ? reviewDimensions.map((dimension) => <div key={dimension.key}><span><b>{dimension.key === "DEBT_BURDEN" ? "Observed debt repayments" : dimension.label}</b><small>{observedResult(dimension.key)}</small></span><strong>{dimension.score}/100</strong></div>) : <p>No assessment factors are currently below the standard review range.</p>}</section>
-        <section className="supporting-indicators"><span className="eyebrow">SUPPORTING INDICATORS</span>{supportingDimensions.slice(0, 4).map((dimension) => <div key={dimension.key}><span><b>{dimension.key === "DEBT_BURDEN" ? "Observed debt repayments" : dimension.label}</b><small>{observedResult(dimension.key)}</small></span><strong>{dimension.score}/100</strong></div>)}</section>
+        <section className="supporting-indicators"><span className="eyebrow">SUPPORTING INDICATORS</span>{supportingDimensions.map((dimension) => <div key={dimension.key}><span><b>{dimension.key === "DEBT_BURDEN" ? "Observed debt repayments" : dimension.label}</b><small>{observedResult(dimension.key)}</small></span><strong>{dimension.score}/100</strong></div>)}</section>
       </div>
       <p className="lender-decision-note">Profile index is not a credit score or approval recommendation.</p>
     </section>
-    <AssessmentEvidenceNotice evidence={report.financialEvidenceSummary} publishedAt={share.publishedAt} testEvidence={testEvidence}/>
-    <CrossBorderFinancialProfile evidence={report.financialEvidenceSummary} origin={report.corridor.originCountry} destination={report.corridor.destinationCountry} credit={countryCredit} details={code => <>
+    <section className="simple-card lw-limitations"><h3>Key information gaps</h3><p>Overall affordability is not established. Required contractual repayments, continuing overseas obligations and account overlap require further review.</p><button className="text-button" type="button" onClick={()=>setTab("capacity")}>Review financial capacity</button><button className="text-button" type="button" onClick={()=>setTab("review")}>Open application review ({documentRequests.length} document requests)</button></section>
+    </div>
+    <div className="lw-panel lw-records" hidden={tab!=="records"} aria-label="Country financial records">
+    <h2>Country financial records</h2><p>Original bureau scores and published records by country.</p>
+    <div className="lw-countries" role="group" aria-label="Country filter"><button type="button" aria-pressed={!selectedCountry} onClick={()=>setRecordCountry("")}>All countries</button>{countries.map(c=><button type="button" key={c.code} aria-pressed={selectedCountry===c.code} onClick={()=>setRecordCountry(c.code)}>{countryFlag(c.code)} {lenderCountryName(c.code)}</button>)}</div>
+    {countries.map(c=><div className="lw-country" key={c.code} hidden={Boolean(selectedCountry)&&selectedCountry!==c.code}><CrossBorderFinancialProfile category="credit" selectedCountry={c.code} evidence={report.financialEvidenceSummary} origin={report.corridor.originCountry} destination={report.corridor.destinationCountry} credit={countryCredit} details={code => <>
       {risk.assessmentEvidence && countryCode(risk.assessmentEvidence.countryCode) === code && <p className="gcp-primary-record">Primary assessment record: {friendlyBureauLabel(risk.assessmentEvidence.sourceSystem)} · {risk.assessmentEvidence.completenessPercent}% complete. Individual factors may use eligible fallback evidence.</p>}
       {code === countryCode(report.corridor.originCountry) && <p className="gcp-primary-record">Bureau consistency: {risk.confidence.consistencyComponent}%{consistencyNeedsReview ? " · Review needed" : ""}</p>}
-    </>}/>
+    </>}/></div>)}
+    </div>
+    <div className="lw-panel lw-capacity" hidden={tab!=="capacity"} aria-label="Financial capacity">
+      <h2>Financial capacity</h2><p>Published monthly financial activity by country and source. Amounts are not consolidated across currencies.</p>
+      <CrossBorderFinancialProfile category="banking" evidence={report.financialEvidenceSummary} origin={report.corridor.originCountry} destination={report.corridor.destinationCountry} credit={countryCredit}/>
+      <section className="simple-card lw-limitations"><h3>Outstanding financial information</h3><dl>{["Total outstanding debt","Required monthly repayments","Continuing overseas obligations","Overall affordability"].map(label=><div key={label}><dt>{label}</dt><dd>Not established</dd></div>)}</dl><p>Observed repayments are not contractual repayments. No lending recommendation is made.</p></section>
+    </div>
+    <div className="lw-panel lw-review" hidden={tab!=="review"} aria-label="Application review">
     <section className="simple-card lender-review-card">
       <span className="eyebrow">REVIEW ACTIONS</span>
       <div className="review-status-line"><div><h2>Review actions</h2><p>Request information or record a non-binding outcome.</p></div><span className={`status-pill ${reviewStatus === "COMPLETED" ? "success" : "light"}`}>{reviewStatusLabel(reviewStatus)}</span></div>
@@ -233,14 +281,16 @@ export default function LenderPassport() {
       </div>
       </details>
     </section>
+    </div>
+    <div className="lw-panel lw-risk" hidden={tab!=="risk"} aria-label="Risk intelligence">
     <section className="simple-card lender-risk-card lender-collapsible-section">
-      <details className="lender-section-details">
+      <details className="lender-section-details" open>
       <summary><span><b>Detailed analysis</b><small>Factors, bureau scores and methodology</small></span><em>View details</em></summary>
       <div className="lender-section-details-content">
       <div className="risk-head"><div><span className="eyebrow">ASSESSMENT FACTORS</span><h3>{risk.riskIndex ?? "—"}<small>/100 GCP profile index</small></h3><p>{profileLabel}</p></div><div className="confidence-score"><b>{risk.confidence.score}%</b><span>evidence readiness</span></div></div>
       {risk.assessmentEvidence && <div className="assessment-evidence-banner lender"><div><span className="eyebrow">PRIMARY CREDIT RECORD</span><b>{risk.assessmentEvidence.countryCode} · {friendlyBureauLabel(risk.assessmentEvidence.sourceSystem)} structured record</b><p>{risk.assessmentEvidence.countryCode.toUpperCase() === report.corridor.originCountry.toUpperCase() && destinationCredit.length > 0 && evidenceEnvironment?.usCreditProviderTest ? `${report.corridor.originCountry} · ${friendlyBureauLabel(risk.assessmentEvidence.sourceSystem)} was selected because provider-supplied evidence ranks above synthetic records. The available ${report.corridor.destinationCountry} bureau records contain synthetic test data and remain supporting evidence.` : "This is the primary eligible record. Individual factors may use the explicitly identified fallback source when a required metric is unavailable. Native scores are not averaged."}</p></div><small>{risk.assessmentEvidence.completenessPercent}% complete</small></div>}
-      {destinationCredit.length > 0 && <div className="assessment-evidence-banner lender"><div><span className="eyebrow">OTHER CREDIT RECORDS</span><b>{destinationCredit.map((item) => `${item.countryCode} · ${friendlyBureauLabel(item.sourceSystem)} ${item.nativeValue ?? "—"}`).join(" · ")}</b><p>These destination-country credit records are available as supporting evidence. They were not used in the profile-index factors shown below, and their native bureau scores remain separate.</p></div><small>{Math.max(...destinationCredit.map((item) => item.completenessPercent))}% complete</small></div>}
-      <div className="risk-factor-table"><div className="risk-factor-header"><span>Assessment factor</span><span>Observed result</span><span>Score</span><span>Evidence source</span></div>{risk.dimensions.map((dimension) => { const explanation = risk.dimensionExplanations?.find((item) => item.dimensionKey === dimension.key); return <div key={dimension.key}><span><b>{dimension.key === "DEBT_BURDEN" ? "Observed debt repayments" : dimension.label}</b><small>{dimension.available ? `${assessmentCategory(dimension.score)} · ${dimension.configuredWeight}% weight` : "Not scored"}</small></span><span>{explanation ? friendlyObservedValue(explanation.standardizedMetric, explanation.observedValue, explanation.unit) : words(dimension.reasonCodes[0] || "insufficient data")}</span><strong>{dimension.score == null ? "—" : `${dimension.score}/100`}</strong><span>{friendlyEvidenceSource(explanation?.sourceProvider, explanation?.sourceCountry, explanation?.evidenceStatus === "SYNTHETIC")}{explanation?.sourceSystem && explanation.sourceDomain === "CREDIT" ? ` · ${words(explanation.sourceSystem)}` : ""}</span></div>; })}</div>
+      {destinationCredit.length > 0 && <div className="assessment-evidence-banner lender"><div><span className="eyebrow">DESTINATION CREDIT RECORDS</span><b>{destinationCredit.map((item) => `${item.countryCode} · ${friendlyBureauLabel(item.sourceSystem)} ${item.nativeValue ?? "—"}`).join(" · ")}</b><p>These destination-country credit records retain their original scores. The factor table identifies the actual evidence source used for each factor.</p></div><small>{Math.max(...destinationCredit.map((item) => item.completenessPercent))}% complete</small></div>}
+      <div className="risk-factor-table"><div className="risk-factor-header"><span>Assessment factor</span><span>Observed result</span><span>Score</span><span>Evidence source</span></div>{risk.dimensions.map((dimension) => { const explanation = risk.dimensionExplanations?.find((item) => item.dimensionKey === dimension.key); return <div key={dimension.key}><span><b>{dimension.key === "DEBT_BURDEN" ? "Observed debt repayments" : dimension.label}</b><small>{dimension.available ? `${assessmentCategory(dimension.score)} · ${dimension.configuredWeight}% weight` : "Not scored"}</small></span><span>{explanation ? friendlyObservedValue(explanation.standardizedMetric, explanation.observedValue, explanation.unit) : words(dimension.reasonCodes[0] || "insufficient data")}</span><strong>{dimension.score == null ? "—" : `${dimension.score}/100`}{typeof dimension.score === "number" && Number.isFinite(dimension.score) && dimension.score>=0 && dimension.score<=100 && <span className="lw-factor-track" aria-hidden="true"><span className={dimension.score<70?"lw-factor-fill attention":"lw-factor-fill"} style={{width:`${dimension.score}%`}}/></span>}</strong><span>{friendlyEvidenceSource(explanation?.sourceProvider, explanation?.sourceCountry, explanation?.evidenceStatus === "SYNTHETIC")}{explanation?.sourceSystem && explanation.sourceDomain === "CREDIT" ? ` · ${words(explanation.sourceSystem)}` : ""}</span></div>; })}</div>
       {risk.dimensionExplanations?.some((item) => ["DEBT_BURDEN", "CASHFLOW_CAPACITY", "INCOME_STABILITY"].includes(item.dimensionKey) && item.sourceCountry?.toUpperCase() === report.corridor.destinationCountry.toUpperCase()) && <div className="assessment-interpretation"><b>Affordability evidence scope</b><p>Debt burden and cash-flow factors currently reflect {report.corridor.destinationCountry} account activity. Continuing {report.corridor.originCountry} obligations are reviewed separately and are not combined across currencies without an auditable conversion.</p></div>}
       {Boolean(risk.dimensionExplanations?.length) && <details className="standardization-trace"><summary>View calculation methodology</summary><div className="standardization-list">{risk.dimensionExplanations?.map((item) => <article key={item.dimensionKey}><header><b>{words(item.dimensionKey)}</b><em>{item.score == null ? "Excluded" : `${item.score}/100`}</em></header><dl><div><dt>Observed result</dt><dd>{friendlyObservedValue(item.standardizedMetric, item.observedValue, item.unit)}</dd></div><div><dt>Evidence source</dt><dd>{friendlyEvidenceSource(item.sourceProvider, item.sourceCountry, item.evidenceStatus === "SYNTHETIC")}</dd></div><div><dt>Scoring rule</dt><dd>{item.scoringRule}</dd></div><div><dt>Weighted contribution</dt><dd>{item.weightedContribution == null ? "Excluded" : `${item.weightedContribution} points before available-weight normalization`}</dd></div></dl></article>)}</div></details>}
       {risk.crossBorderContext && <section className="cross-border-context"><span className="eyebrow">CROSS-BORDER INTERPRETATION</span><p><b>Evidence countries:</b> {risk.crossBorderContext.evidenceCountries.join(", ") || "Not recorded"}</p><p>{risk.crossBorderContext.currencyTreatment}</p><p>{risk.crossBorderContext.destinationPolicyTreatment}</p><ul>{risk.crossBorderContext.comparabilityNotes.map((note) => <li key={note}>{note}</li>)}</ul></section>}
@@ -249,8 +299,11 @@ export default function LenderPassport() {
       </div>
       </details>
     </section>
+    </div>
+    <div className="lw-panel lw-audit" hidden={tab!=="audit"} aria-label="Verification and audit">
+    <AssessmentEvidenceNotice evidence={report.financialEvidenceSummary} publishedAt={share.publishedAt} testEvidence={testEvidence}/>
     <section className="simple-card lender-audit-card lender-collapsible-section">
-      <details className="lender-section-details">
+      <details className="lender-section-details" open>
       <summary><span><b>Evidence and audit record</b><small>Source records, retrieval times, rules version and calculation fingerprint.</small></span><em>View audit</em></summary>
       <div className="lender-section-details-content">
       {trace && <div className="evidence-audit-list">{trace.evidence.map((item) => <div key={`${item.domain}-${item.evidenceId}`}><b>{item.domain === "CREDIT" && item.sourceSystem ? `${item.countryCode} · ${friendlyBureauLabel(item.sourceSystem)} credit record` : friendlyEvidenceSource(item.provider, item.countryCode, item.provider === "GCP_SIMULATOR" || item.sourceSystem === "CIBIL_SIMULATED")}</b><span>{words(item.domain)}</span><small>{item.completenessPercent}% complete</small><small>Retrieved {new Date(item.retrievedAt).toLocaleString()}</small></div>)}</div>}
@@ -259,5 +312,6 @@ export default function LenderPassport() {
       </div>
       </details>
     </section>
+    </div>
   </main></div>;
 }

@@ -83,6 +83,7 @@ export default function OpenBankingEvidence({ passportId, defaultOpen = false, b
   if (direct) {
     const selected = institutions.map(i => ({...i, accounts: i.accounts.filter(a => category === "banking" || accountCategory(a.type) === category)})).filter(i => i.accounts.length > 0);
     const count = selected.reduce((n,i) => n + i.accounts.length, 0);
+    if (loaded && !error && count === 0 && category !== "banking") return <p className="bh-empty-accounts">No connected accounts reported in this category.</p>;
     return <section className="bh-direct-accounts" aria-label="Connected accounts">
       <h4>{category === "banking" ? "Connected banking information" : "Reported accounts"}</h4>
       <p className="bh-muted">Current account information may differ from the published passport.</p>

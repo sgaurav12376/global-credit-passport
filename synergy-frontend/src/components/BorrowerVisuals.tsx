@@ -5,7 +5,8 @@ export function FinanceIcon({name}: {name:string}) {
  score:'M4 20h16 M6 16v-5 M12 16V5 M18 16V9',
  sharing:'M3 9 12 3l9 6z M5 10v8 M10 10v8 M14 10v8 M19 10v8 M3 21h18',
  credit:'M4 20h16 M6 16v-5 M12 16V5 M18 16V9',
- banking:'M3 5h17v14H3z M3 9h17 M15 14h2',
+ banking:'M3 8h17 M16 4l4 4-4 4 M21 16H4 M8 12l-4 4 4 4',
+ audit:'M12 3l8 3v6c0 5-4 8-8 10-4-2-8-5-8-10V6z M8 12l3 3 5-6',
  loans:'M3 5h18v14H3z M3 10h18 M6 15h4',
  assets:'M4 12a8 8 0 0 1 8-8h5l2 4 2 2v6h-3l-1 4h-3v-3H9v3H6l-1-4H3v-4z M14 9h2',
  other:'M5 12h1 M11 12h1 M17 12h1'
