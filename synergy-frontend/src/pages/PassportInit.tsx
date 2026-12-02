@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { getAccessToken } from "../auth/auth";
+import CountryHistoryEditor from "../components/CountryHistoryEditor";
 import { cancelPassportUpdate, connectSources, generatePassport, getOrCreatePassportUpdateDraft, initPassport, updatePassportDraft } from "../api/passport";
 import { getEntrustVerification, refreshEntrustVerification, startEntrustVerification as startEntrust } from "../api/entrust";
 import type { EntrustVerification } from "../api/entrust";
@@ -718,6 +719,7 @@ export default function PassportInit() {
                 Add at least one source. More verified information can make your passport more useful.
               </div>
 
+              {!readOnly && passportId && <CountryHistoryEditor key={passportId} passportId={passportId} draftId={passportId} onSaved={()=>setSaveMessage("Financial history saved to draft.")}/>}
               <div className="data-source-grid">
                 {import.meta.env.VITE_SETU_SANDBOX_ENABLED === "true" && origin === "IN" && passportId && !readOnly &&
                   <IndiaAccountLaunch key={passportId} id={passportId} saveReturn={() => persistInProgress({startStep: 3})} />}

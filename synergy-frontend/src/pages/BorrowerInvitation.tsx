@@ -49,7 +49,7 @@ export default function BorrowerInvitation() {
       <div className="lender-consent-note">The lender will receive profile details, identity status, normalized evidence summary, risk assessment and audit record. Raw bank transactions and identity documents will not be shared.</div>
       {published ? <>
         <p><b>Published passport:</b> {passport.originCountry} → {passport.destCountry} · {passport.purpose.toLowerCase()}</p>
-        <label className="share-consent"><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)}/><span>I authorize this published passport to be shared with {request.lenderName} for {request.purpose} until access expires or I revoke it.</span></label>
+        <label className="share-consent"><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)}/><span>I authorize this published passport, including aggregate financial coverage gaps (not my private country timeline), to be shared with {request.lenderName} for {request.purpose} until access expires or I revoke it.</span></label>
         <button className="btn primary-action" disabled={loading || !consent} onClick={() => void authorize()}>{loading ? "Authorizing…" : "Authorize lender access"}</button>
       </> : <><p>You need a published passport before you can authorize this request.</p><Link className="btn primary-action" to="/dashboard">Open my passport</Link></>}
       {error && <p className="error-text">{error}</p>}

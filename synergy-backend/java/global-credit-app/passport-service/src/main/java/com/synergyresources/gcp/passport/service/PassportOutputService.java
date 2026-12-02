@@ -208,6 +208,16 @@ public class PassportOutputService {
       }
     }
 
+    // Country declarations and the account-bound identity reference are private borrower fields.
+    document.set("countryHistory", objectMapper.valueToTree(CountryHistory.decode(passport.getCountryHistoryJson())));
+    ObjectNode globalIdentity = document.putObject("globalIdentity");
+    globalIdentity.put("accountReference", borrowerId.toString());
+    globalIdentity.put("status", "ACCOUNT_BOUND_PILOT");
+    if (entrust != null && entrust.getId() != null) globalIdentity.put("verificationReference", entrust.getId().toString());
+    // Publish coverage separately from riskAssessment; experimental index is research-only.
+    document.set("financialTrust", FinancialTrustPublication.build(objectMapper, document,
+        CountryHistory.decode(passport.getCountryHistoryJson())));
+    document.set("underwritingReview", UnderwritingReviewPublication.build(objectMapper, document));
     PassportOutput output = new PassportOutput();
     output.setBorrowerId(borrowerId);
     output.setPassportId(passport.getId());

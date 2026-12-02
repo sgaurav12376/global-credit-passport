@@ -1,3 +1,5 @@
+import type { GlobalProfile, CountryHistoryEntry, FinancialTrust } from "../lib/globalProfile";
+import type { UnderwritingReview } from "../lib/underwriting";
 import type { FinancialIntelligence } from "../lib/financialIntelligence";
 import { getAccessToken } from "../auth/auth";
 
@@ -109,6 +111,11 @@ export type PassportOutput = {
     };
     financialEvidenceSummary?: FinancialEvidenceSummary[];
     financialIntelligence?: FinancialIntelligence;
+    globalProfile?: GlobalProfile;
+    financialTrust?: FinancialTrust;
+    underwritingReview?: UnderwritingReview;
+    countryHistory?: CountryHistoryEntry[];
+    globalIdentity?: {accountReference:string;status:string;verificationReference?:string};
     normalizedEvidence?: Array<{
       evidenceId?: string;
       domain: string;
@@ -374,6 +381,9 @@ export type SharedPassport = {
     }>;
     financialEvidenceSummary?: FinancialEvidenceSummary[];
     financialIntelligence?: FinancialIntelligence;
+    globalProfile?: GlobalProfile;
+    financialTrust?: FinancialTrust;
+    underwritingReview?: UnderwritingReview;
     riskAssessment: NonNullable<PassportOutput["document"]["riskAssessment"]>;
   };
 };
@@ -404,6 +414,14 @@ export async function initPassport(payload: PassportInitRequest) {
   return (await res.json()) as { passportId: string; status?: string };
 }
 
+export async function getCountryHistory(passportId:string):Promise<CountryHistoryEntry[]> {
+  const res=await fetch(`${API_BASE}/v1/passports/${passportId}/country-history`);
+  await ensureOk(res,"Load country history");return await res.json();
+}
+export async function saveCountryHistory(passportId:string,entries:CountryHistoryEntry[]):Promise<CountryHistoryEntry[]> {
+  const res=await fetch(`${API_BASE}/v1/passports/${passportId}/country-history`,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(entries)});
+  await ensureOk(res,"Save country history");return await res.json();
+}
 export async function getOrCreatePassportUpdateDraft(passportId: string) {
   const res = await fetch(`${API_BASE}/v1/passports/${passportId}/update-draft`, {
     method: "POST",

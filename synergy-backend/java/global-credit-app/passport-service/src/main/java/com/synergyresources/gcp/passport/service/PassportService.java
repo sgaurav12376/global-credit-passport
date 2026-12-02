@@ -86,6 +86,7 @@ public class PassportService {
     p.setSupersedesPassportId(req.supersedesPassportId);
     p.setCurrentSection(supersededPassport == null ? "PURPOSE" : "OVERVIEW");
     if (supersededPassport != null) {
+      p.setCountryHistoryJson(supersededPassport.getCountryHistoryJson());
       p.setIdentityStatus(supersededPassport.getIdentityStatus());
       p.setIdentityCompletedAt(supersededPassport.getIdentityCompletedAt());
       p.setIdentityVerifiedName(supersededPassport.getIdentityVerifiedName());
@@ -302,6 +303,25 @@ public class PassportService {
     }
     passportRepo.saveAndFlush(passport);
     return view(userId, passport);
+  }
+
+  @Transactional(readOnly = true)
+  public List<CountryHistory.Entry> countryHistory(UUID borrowerId, UUID passportId) {
+    var passport = passportRepo.findByIdAndUserId(passportId, borrowerId)
+        .orElseThrow(() -> new IllegalArgumentException("Passport not found"));
+    return CountryHistory.decode(passport.getCountryHistoryJson());
+  }
+
+  @Transactional
+  public List<CountryHistory.Entry> saveCountryHistory(UUID borrowerId, UUID passportId, List<CountryHistory.Entry> entries) {
+    var passport = passportRepo.findByIdAndUserId(passportId, borrowerId)
+        .orElseThrow(() -> new IllegalArgumentException("Passport not found"));
+    if (!"DRAFT".equals(passport.getStatus()) && !"IN_PROGRESS".equals(passport.getStatus()))
+      throw new IllegalStateException("Start an update before editing country history");
+    var validated = CountryHistory.validate(entries);
+    passport.setCountryHistoryJson(CountryHistory.encode(validated));
+    passportRepo.saveAndFlush(passport);
+    return validated;
   }
 
   private boolean sameIdentityName(String verified, String current) {

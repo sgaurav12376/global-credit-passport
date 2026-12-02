@@ -7,6 +7,9 @@ import PassportSharing from "../components/PassportSharing";
 import OpenBankingEvidence from "../components/OpenBankingEvidence";
 import CrossBorderFinancialProfile from "../components/CrossBorderFinancialProfile";
 import FinancialIntelligencePanel from "../components/FinancialIntelligencePanel";
+import FinancialTrustPanel from "../components/FinancialTrustPanel";
+import UnderwritingReviewPanel from "../components/UnderwritingReviewPanel";
+import CountryHistoryEditor from "../components/CountryHistoryEditor";
 import AssessmentEvidenceNotice from "../components/AssessmentEvidenceNotice";
 import { borrowerFactorGroup, borrowerFactorLabel } from "../lib/borrowerAssessment";
 import "../components/BorrowerAssessment.css";
@@ -210,7 +213,8 @@ export default function Dashboard() {
     sharing: { eyebrow: "SHARING & HISTORY", title: "Lender access", description: "Share your profile, complete lender requests and review previous access." },
   }[dashboardView];
 
-  const recordCountries = countryRecords(active?.originCountry || "", active?.destCountry || "", countryCredit, output?.document.financialEvidenceSummary || []);
+  const declaredCountries = (output?.document.countryHistory || []).map(e => e.countryCode);
+  const recordCountries = countryRecords(active?.originCountry || "", active?.destCountry || "", countryCredit, output?.document.financialEvidenceSummary || [], declaredCountries);
   const selectedCountry = recordCountries.find(c => c.code === recordCountry)?.code || recordCountries[0]?.code || "";
   const evidenceEnvironment = output?.document.evidenceEnvironment;
   const testEvidence = (output?.document.financialEvidenceSummary || []).some(r => r.evidenceEnvironment === "SANDBOX" || r.evidenceEnvironment === "SYNTHETIC") || (evidenceEnvironment
@@ -251,11 +255,14 @@ export default function Dashboard() {
             </>}
           </section>
           <section className="bh-section"><div className="bh-section-head"><h3>Your financial profile</h3><button type="button" className="bh-link" onClick={() => setDashboardView("score")}>View assessment</button></div>
-            {output.document.riskAssessment ? <div className="bh-score"><div><small>Profile index</small><ProfileRing value={output.document.riskAssessment.riskIndex}/><p>{output.document.riskAssessment.riskIndex == null ? "Not enough information" : borrowerProfileBand(output.document.riskAssessment.riskBand)}</p></div><div><small>Information readiness</small><strong>{output.document.riskAssessment.confidence.score}%</strong><p className="bh-muted">Usable information, not verification</p></div></div> : <p>No assessment available yet.</p>}
+            {output.document.riskAssessment ? <div className="bh-score"><div><small>Observed profile index</small><ProfileRing value={output.document.riskAssessment.riskIndex}/><p>{output.document.riskAssessment.riskIndex == null ? "Not enough information" : borrowerProfileBand(output.document.riskAssessment.riskBand)}</p></div><div><small>Available-evidence readiness</small><strong>{output.document.riskAssessment.confidence.score}%</strong><p className="bh-muted">Available evidence only · not verification or complete coverage</p></div></div> : <p>No assessment available yet.</p>}
             <small>Not a credit score or loan decision. Overall affordability is not established.</small>
           </section>
+          <UnderwritingReviewPanel value={output.document.underwritingReview}/>
+          <FinancialTrustPanel value={output.document.financialTrust} history={output.document.countryHistory}/>
+          <CountryHistoryEditor key={output.passportId} passportId={output.passportId} draftId={draft && draft.supersedesPassportId === output.passportId ? draft.passportId : undefined}/>
           {financialEvidence && <section className="bh-section"><div className="bh-section-head"><h3>Financial records</h3><button type="button" className="bh-link" onClick={() => setDashboardView("financial")}>View records</button></div><div className="bh-countries">
-            {[...new Set([financialEvidence.origin, financialEvidence.destination, ...countryCredit.map(row => row.countryCode), ...(output.document.financialEvidenceSummary || []).map(row => row.countryCode)].map(countryCode).filter(Boolean))].map(code => <article className="bh-country" key={code}><b>{countryFlag(code)} {countryLabel(code)}</b><p>{countryCredit.filter(row => countryCode(row.countryCode) === code).length} credit records</p><small>{(output.document.financialEvidenceSummary || []).some(row => countryCode(row.countryCode) === code) ? "Banking information included" : "No published banking information"}</small></article>)}
+            {[...new Set([financialEvidence.origin, financialEvidence.destination, ...declaredCountries, ...countryCredit.map(row => row.countryCode), ...(output.document.financialEvidenceSummary || []).map(row => row.countryCode)].map(countryCode).filter(Boolean))].map(code => <article className="bh-country" key={code}><b>{countryFlag(code)} {countryLabel(code)}</b><p>{countryCredit.filter(row => countryCode(row.countryCode) === code).length} credit records</p><small>{(output.document.financialEvidenceSummary || []).some(row => countryCode(row.countryCode) === code) ? "Banking information included" : "No published banking information"}</small></article>)}
           </div></section>}
           <section className="bh-section"><div className="bh-section-head"><h3>Your applications</h3><button type="button" className="bh-link" onClick={() => setDashboardView("sharing")}>Manage access</button></div>
             {sharesState === "ready" && <><small>{activeShares.length} active lender access {activeShares.length === 1 ? "link" : "links"}</small>{activeShares.map(s => <div className="bh-app-row" key={s.shareId}><div><b>{s.recipientName}</b><small>{s.purpose} · {reviewStatusLabel(s.review.status)}</small></div><button type="button" className="bh-link" onClick={() => setDashboardView("sharing")}>View</button></div>)}</>}
@@ -264,8 +271,10 @@ export default function Dashboard() {
         </div>}
         {dashboardView === "financial" && financialEvidence && <div className="financial-records-view">
           <div className="bh-record-picker"><div className="bh-record-countries" role="group" aria-label="Country">{recordCountries.map(c => <button type="button" key={c.code} aria-pressed={selectedCountry === c.code} onClick={() => {setRecordCountry(c.code);}}>{countryFlag(c.code)} {countryLabel(c.code)}</button>)}</div><div className="bh-record-categories" role="group" aria-label="Financial category">{([{key:"credit",label:"Credit history",icon:"credit"},{key:"banking",label:"Banking & cash flow",icon:"banking"},{key:"loans",label:"Loans & credit cards",icon:"loans"},{key:"assets",label:"Savings & investments",icon:"assets"},{key:"other",label:"Other accounts",icon:"other"}] as const).map(c => <button type="button" key={c.key} aria-pressed={recordCategory === c.key} onClick={() => {setRecordCategory(c.key);}}><span className="bh-record-icon" aria-hidden="true"><FinanceIcon name={c.icon}/></span>{c.label}</button>)}</div></div>
+          {selectedCountry === "US" && selectedCountry === countryCode(financialEvidence.destination) && ["banking","loans","assets"].includes(recordCategory) && <FinancialIntelligencePanel value={output.document.financialIntelligence} category={recordCategory}/>}
           <div className="bh-record-panel" key={`${selectedCountry}-${recordCategory}`}><h3>{({credit:"Credit history",banking:"Banking and cash flow",loans:"Loans and credit cards",assets:"Savings and investments",other:"Other accounts"})[recordCategory]}</h3>
-          <CrossBorderFinancialProfile borrower selectedCountry={selectedCountry} category={recordCategory} evidence={output.document.financialEvidenceSummary} origin={financialEvidence.origin} destination={financialEvidence.destination} credit={countryCredit} details={code => <>
+          {selectedCountry === "US" && recordCategory === "banking" && output.document.financialIntelligence && <p className="fi-note">Legacy assessment metrics and current connected accounts below.</p>}
+          <CrossBorderFinancialProfile additionalCountries={declaredCountries} borrower selectedCountry={selectedCountry} category={recordCategory} evidence={output.document.financialEvidenceSummary} origin={financialEvidence.origin} destination={financialEvidence.destination} credit={countryCredit} details={code => <>
             {recordCategory === "credit" && output.document.riskAssessment?.assessmentEvidence?.countryCode.toUpperCase() === code && <p className="gcp-primary-record">Main credit report used: {friendlyBureauLabel(output.document.riskAssessment.assessmentEvidence.sourceSystem)} · {output.document.riskAssessment.assessmentEvidence.completenessPercent}% complete. Other records may also contribute to the assessment.</p>}
             {recordCategory === "credit" && code === countryCode(financialEvidence.origin) && output.document.creditReconciliation && <>
               {consistencyScore != null && <p className="gcp-primary-record">Credit report agreement: {consistencyScore}%{consistencyScore < 60 ? " · Review differences" : ""}</p>}
@@ -277,7 +286,7 @@ export default function Dashboard() {
             </>}
           </>}/>
           {recordCategory !== "credit" && recordCategory !== "banking" && <p>Consolidated balances and required repayments are not established. {selectedCountry !== countryCode(financialEvidence.destination) ? "Connected account details are not available for this country." : "Reported accounts are shown above when available."}</p>}</div>
-          {selectedCountry === "US" && selectedCountry === countryCode(financialEvidence.destination) && ["banking","loans","assets"].includes(recordCategory) && <FinancialIntelligencePanel value={output.document.financialIntelligence} category={recordCategory}/>}
+
           <p className="records-footnote">Lending decisions remain with the lender.</p>
           <div className="tab-next-action"><button type="button" onClick={() => setDashboardView("score")}>Continue to financial assessment</button></div>
         </div>}

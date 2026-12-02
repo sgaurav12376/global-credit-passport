@@ -146,7 +146,7 @@ export default function PassportSharing({ passportId }: { passportId: string }) 
         <label>Purpose<input value={purpose} onChange={(event) => setPurpose(event.target.value)} maxLength={200}/></label>
         <label>Expires in<select value={expiresInDays} onChange={(event) => setExpiresInDays(Number(event.target.value))}><option value={1}>1 day</option><option value={7}>7 days</option><option value={14}>14 days</option><option value={30}>30 days</option></select></label>
       </div>
-      <label className="share-consent"><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)}/><span>I consent to share this published GCP financial profile, including identity status, standardized evidence summary, financial assessment and audit record, with the named recipient until the link expires or I revoke it.</span></label>
+      <label className="share-consent"><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)}/><span>I consent to share this published GCP financial profile, including identity status, standardized evidence summary, aggregate financial coverage gaps (not your private country timeline), financial assessment and audit record, with the named recipient until the link expires or I revoke it.</span></label>
       <button className="btn primary-action" disabled={loading || !consent || !recipientName.trim() || !purpose.trim()} onClick={() => void create()}>{loading ? "Creating secure link…" : "Create secure link"}</button>
     </div>}
       </details>

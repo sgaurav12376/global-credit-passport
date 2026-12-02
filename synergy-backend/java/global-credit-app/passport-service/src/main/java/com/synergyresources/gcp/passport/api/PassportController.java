@@ -65,6 +65,18 @@ public class PassportController {
     service.connectSources(currentUserId(), passportId, req);
   }
 
+  @GetMapping("/{passportId}/country-history")
+  public List<com.synergyresources.gcp.passport.service.CountryHistory.Entry> countryHistory(@PathVariable UUID passportId) {
+    return service.countryHistory(currentUserId(), passportId);
+  }
+
+  @PutMapping("/{passportId}/country-history")
+  public List<com.synergyresources.gcp.passport.service.CountryHistory.Entry> saveCountryHistory(@PathVariable UUID passportId,
+      @RequestBody List<com.synergyresources.gcp.passport.service.CountryHistory.Entry> entries) {
+    try { return service.saveCountryHistory(currentUserId(), passportId, entries); }
+    catch (IllegalArgumentException ex) { throw new org.springframework.web.server.ResponseStatusException(HttpStatus.BAD_REQUEST, ex.getMessage()); }
+  }
+
   @PostMapping("/{passportId}/generate")
   public PassportOutputService.View generate(@PathVariable UUID passportId) {
     return service.generate(currentUserId(), passportId);

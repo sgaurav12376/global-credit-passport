@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import CrossBorderFinancialProfile from "../components/CrossBorderFinancialProfile";
 import FinancialIntelligencePanel from "../components/FinancialIntelligencePanel";
+import FinancialTrustPanel from "../components/FinancialTrustPanel";
+import UnderwritingReviewPanel from "../components/UnderwritingReviewPanel";
 import AssessmentEvidenceNotice from "../components/AssessmentEvidenceNotice";
 import { countryCode, countryRecords } from "../lib/countryRecords";
 import { countryFlag } from "../lib/borrowerTerminology";
@@ -217,8 +219,8 @@ export default function LenderPassport() {
     <section className="simple-card lender-decision-summary">
       <div className="lender-summary-heading"><div><span className="eyebrow">APPLICATION SUMMARY</span><h2>Executive summary</h2></div><span className={`status-pill ${reviewStatus === "COMPLETED" ? "success" : "light"}`}>{reviewStatusLabel(reviewStatus)}</span></div>
       <div className="lender-summary-metrics">
-        <div><small>GCP profile index</small><ProfileRing value={risk.riskIndex}/><span>{profileLabel}</span></div>
-        <div><small>Evidence readiness</small><b>{risk.confidence.score}<em>%</em></b><span>Usable evidence, not verification</span></div>
+        <div><small>Observed profile index</small><ProfileRing value={risk.riskIndex}/><span>{profileLabel}</span></div>
+        <div><small>Available-evidence readiness</small><b>{risk.confidence.score}<em>%</em></b><span>Available evidence only · not verification or complete coverage</span></div>
         <div className={consistencyNeedsReview ? "needs-review" : ""}><small>Bureau consistency</small><b>{risk.confidence.consistencyComponent}<em>%</em></b><span>{consistencyNeedsReview ? "Material differences require review" : "Records are consistent"}</span></div>
       </div>
       <div className="lender-indicator-grid">
@@ -227,11 +229,13 @@ export default function LenderPassport() {
       </div>
       <p className="lender-decision-note">Profile index is not a credit score or approval recommendation.</p>
     </section>
+    <UnderwritingReviewPanel value={report.underwritingReview} lender/>
+    <FinancialTrustPanel value={report.financialTrust} lender/>
     <section className="simple-card lw-limitations"><h3>Key information gaps</h3><p>Affordability not established. Review contractual repayments, overseas obligations and possible account overlap.</p><button className="text-button" type="button" onClick={()=>setTab("capacity")}>Review financial capacity</button><button className="text-button" type="button" onClick={()=>setTab("review")}>Open application review ({documentRequests.length} document requests)</button></section>
     </div>
     <div className="lw-panel lw-records" hidden={tab!=="records"} aria-label="Country financial records">
     <h2>Country financial records</h2><p>Original bureau scores by country.</p>
-    <div className="lw-countries" role="group" aria-label="Country filter"><button type="button" aria-pressed={!selectedCountry} onClick={()=>setRecordCountry("")}>All countries</button>{countries.map(c=><button type="button" key={c.code} aria-pressed={selectedCountry===c.code} onClick={()=>setRecordCountry(c.code)}>{countryFlag(c.code)} {lenderCountryName(c.code)}</button>)}</div>
+    <div className="lw-countries" role="group" aria-label="Country filter"><button type="button" aria-pressed={!selectedCountry} onClick={()=>setRecordCountry("")}>All published records</button>{countries.map(c=><button type="button" key={c.code} aria-pressed={selectedCountry===c.code} onClick={()=>setRecordCountry(c.code)}>{countryFlag(c.code)} {lenderCountryName(c.code)}</button>)}</div>
     {countries.map(c=><div className="lw-country" key={c.code} hidden={Boolean(selectedCountry)&&selectedCountry!==c.code}><CrossBorderFinancialProfile category="credit" selectedCountry={c.code} evidence={report.financialEvidenceSummary} origin={report.corridor.originCountry} destination={report.corridor.destinationCountry} credit={countryCredit} details={code => <>
       {risk.assessmentEvidence && countryCode(risk.assessmentEvidence.countryCode) === code && <p className="gcp-primary-record">Primary assessment record: {friendlyBureauLabel(risk.assessmentEvidence.sourceSystem)} · {risk.assessmentEvidence.completenessPercent}% complete. Individual factors may use eligible fallback evidence.</p>}
       {code === countryCode(report.corridor.originCountry) && <p className="gcp-primary-record">Bureau consistency: {risk.confidence.consistencyComponent}%{consistencyNeedsReview ? " · Review needed" : ""}</p>}
@@ -239,8 +243,8 @@ export default function LenderPassport() {
     </div>
     <div className="lw-panel lw-capacity" hidden={tab!=="capacity"} aria-label="Financial capacity">
       <h2>Financial capacity</h2>
-      <CrossBorderFinancialProfile category="banking" evidence={report.financialEvidenceSummary} origin={report.corridor.originCountry} destination={report.corridor.destinationCountry} credit={countryCredit}/>
       {countryCode(report.corridor.destinationCountry) === "US" && <FinancialIntelligencePanel value={report.financialIntelligence}/>}
+      <details className="fi-legacy-details" open={!report.financialIntelligence}><summary>Legacy assessment metrics · country banking evidence</summary><CrossBorderFinancialProfile category="banking" evidence={report.financialEvidenceSummary} origin={report.corridor.originCountry} destination={report.corridor.destinationCountry} credit={countryCredit}/></details>
       <section className="simple-card lw-limitations"><h3>Outstanding financial information</h3><dl>{["Total outstanding debt","Required monthly repayments","Continuing overseas obligations","Overall affordability"].map(label=><div key={label}><dt>{label}</dt><dd>Not established</dd></div>)}</dl><p>Observed repayments ≠ contractual repayments.</p></section>
     </div>
     <div className="lw-panel lw-review" hidden={tab!=="review"} aria-label="Application review">

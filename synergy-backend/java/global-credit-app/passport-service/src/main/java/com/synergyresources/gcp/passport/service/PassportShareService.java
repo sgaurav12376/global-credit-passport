@@ -321,6 +321,11 @@ public class PassportShareService {
     copy(report, source, "evidenceCoverage");
     copy(report, source, "creditReconciliation");
     copy(report, source, "riskAssessment");
+    // Never export the experimental index or private country declarations.
+    var trust = FinancialTrustPublication.lenderView(objectMapper, source.path("financialTrust"));
+    if (trust != null) report.set("financialTrust", trust);
+    var underwriting = UnderwritingReviewPublication.lenderView(objectMapper, source.path("underwritingReview"));
+    if (underwriting != null) report.set("underwritingReview", underwriting);
     report.set("creditEvidenceSummary", creditEvidenceSummary(
         source.path("normalizedEvidence")
     ));

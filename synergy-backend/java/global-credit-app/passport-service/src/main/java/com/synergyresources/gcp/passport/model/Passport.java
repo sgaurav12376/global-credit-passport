@@ -24,6 +24,9 @@ public class Passport {
   @Column(name="identity_verified_name") private String identityVerifiedName;
   @Column(name="identity_verified_dob") private LocalDate identityVerifiedDob;
   @Column(name="current_section", nullable=false) private String currentSection;
+  @Column(name="country_history_json", columnDefinition="text") private String countryHistoryJson;
+  public String getCountryHistoryJson() { return countryHistoryJson; }
+  public void setCountryHistoryJson(String value) { countryHistoryJson = value; }
 
   @Column(nullable=false) private String status;
 

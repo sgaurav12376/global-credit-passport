@@ -89,6 +89,9 @@ class PassportShareServiceTest {
     normalized.putObject("dataset").putObject("nativeScore")
         .put("value", 742).put("minimum", 300).put("maximum", 850);
     document.putObject("verifiedSources").put("secret", "raw provider response");
+    document.putObject("globalIdentity").put("accountReference", "private-account-reference");
+    document.putObject("globalProfile").put("index", 99);
+    document.putArray("countryHistory").addObject().put("countryCode", "GB");
     when(grant.getTokenHash()).thenReturn("hash");
     when(grant.getBorrowerId()).thenReturn(borrowerId);
     when(grant.getPassportId()).thenReturn(passportId);
@@ -116,6 +119,11 @@ class PassportShareServiceTest {
     assertFalse(result.report().has("normalizedEvidence"));
     assertFalse(result.report().has("verifiedSources"));
     assertFalse(result.report().has("financialIntelligence"));
+    assertFalse(result.report().has("globalIdentity"));
+    assertFalse(result.report().has("countryHistory"));
+    assertFalse(result.report().has("globalProfile"));
+    assertFalse(result.report().has("financialTrust"));
+    assertFalse(result.report().has("underwritingReview"));
     JsonNode creditSummary = result.report().path("creditEvidenceSummary").get(0);
     assertEquals("US", creditSummary.path("countryCode").asText());
     assertEquals("CRS", creditSummary.path("provider").asText());
