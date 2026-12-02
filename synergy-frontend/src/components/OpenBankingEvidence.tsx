@@ -108,11 +108,11 @@ export default function OpenBankingEvidence({ passportId, defaultOpen = false, b
       {summary && (!category || category === "banking") && <>
         <div className="bank-metric-grid">
           <div><span>Complete months analyzed</span><b>{summary.completeMonthsAnalyzed}</b></div>
-          <div><span>Average identified income</span><b>{money(summary.averageMonthlyDetectedIncome, summary.currencyCode)}/month</b></div>
+          <div><span>Assessment-eligible income</span><b>Not established</b></div>
           <div><span>Average monthly outflows</span><b>{money(summary.averageMonthlyOutflows, summary.currencyCode)}/month</b></div>
           <div><span>Average debt payments</span><b>{money(summary.averageMonthlyDebtPayments, summary.currencyCode)}/month</b></div>
-          <div><span>Sustainable net cash flow</span><b>{money(summary.averageMonthlySustainableNetCashflow, summary.currencyCode)}/month</b></div>
-          <div><span>Income stability</span><b>{summary.incomeStabilityPercent == null ? "Unavailable" : `${summary.incomeStabilityPercent}%`}</b></div>
+          <div><span>Sustainable net cash flow</span><b>Not established</b></div>
+          <div><span>Income stability</span><b>Not established</b></div>
         </div>
       </>}
       {loaded && summary && <details className="account-analysis-details"><summary>View account coverage and connected institutions</summary><div>

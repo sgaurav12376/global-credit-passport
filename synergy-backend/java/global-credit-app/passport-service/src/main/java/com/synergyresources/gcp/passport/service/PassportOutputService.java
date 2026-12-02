@@ -204,7 +204,11 @@ public class PassportOutputService {
           && java.util.stream.StreamSupport.stream(document.path("financialEvidenceSummary").spliterator(), false)
              .anyMatch(r -> "US".equals(r.path("countryCode").asText()) && "PLAID".equals(r.path("provider").asText()))) {
         var projected = FinancialIntelligencePublication.from(objectMapper, supplemental);
-        if (projected != null) document.set("financialIntelligence", projected);
+        if (projected != null) {
+          document.set("financialIntelligence", projected);
+          var bridge = CashflowBridge.build(objectMapper, plaid.getSummary(), projected);
+          if (bridge != null) document.set("cashflowBridge", bridge);
+        }
       }
     }
 

@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component;
 public class PlaidCashflowNormalizationAdapter
     implements NormalizationAdapter<JsonNode, GcpNormalized.CashflowDataset> {
   public String adapterId() { return "plaid-cashflow"; }
-  public String adapterVersion() { return "1.5.0"; }
+  public String adapterVersion() { return "1.6.0"; }
 
   public GcpNormalized.CashflowDataset normalize(JsonNode source, NormalizationContext context) {
     String currency = com.synergyresources.gcp.passport.plaid.PlaidCurrencyValidation
@@ -24,6 +24,14 @@ public class PlaidCashflowNormalizationAdapter
       safe.putArray("monthlyCashflow");
       source = safe;
     }
+    boolean v3 = "GCP_FINANCIAL_INTELLIGENCE_V3".equals(source.path("financialIntelligence").path("methodology").asText());
+    if (v3) {
+      var safe = ((com.fasterxml.jackson.databind.node.ObjectNode) source.deepCopy());
+      for (String field : List.of("averageMonthlyDetectedIncome", "averageMonthlySustainableNetCashflow", "incomeStabilityPercent", "averageMonthlyObservedNetCashflow", "averageMonthlyInterestIncome")) safe.remove(field);
+      // Legacy monthly records are not eligible income evidence either.
+      safe.putArray("monthlyCashflow");
+      source = safe;
+    }
     List<String> fields = new ArrayList<>();
     add(fields, source, "analyzedTransactions");
     add(fields, source, "coverageStart");
@@ -33,6 +41,7 @@ public class PlaidCashflowNormalizationAdapter
     add(fields, source, "incomeStabilityPercent");
     int completeness = Math.min(100, Math.round(fields.size() * 100f / 6f));
     List<String> warnings = new ArrayList<>();
+    if (v3) warnings.add("Income and sustainable capacity withheld: independent income corroboration not established; legacy recurrence and interest classifications are not eligible.");
     if (currency == null) warnings.add("Currency not confirmed; financial metrics withheld");
     Integer completeMonths = integer(source, "completeMonthsAnalyzed");
     if (completeMonths == null || completeMonths < 2) {

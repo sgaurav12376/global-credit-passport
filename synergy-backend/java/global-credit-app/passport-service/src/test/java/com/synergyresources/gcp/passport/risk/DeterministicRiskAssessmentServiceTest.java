@@ -40,7 +40,7 @@ class DeterministicRiskAssessmentServiceTest {
     assertEquals("CALCULATED", result.status());
     assertNotNull(result.riskIndex());
     assertEquals("GCP_RISK_ASSESSMENT_V7", result.schemaVersion());
-    assertEquals("GCP_RULES_V1_8", result.modelVersion());
+    assertEquals("GCP_RULES_V1_9", result.modelVersion());
     assertEquals(7, result.dimensions().stream().filter(RiskAssessment.Dimension::available).count());
     assertTrue(result.confidence().score() < result.riskIndex());
     assertEquals(25, result.confidence().identityAssuranceComponent());
@@ -352,6 +352,22 @@ class DeterministicRiskAssessmentServiceTest {
         new CreditBureauReconciliationService().reconcile(all));
     assertEquals(80, r.confidence().freshnessComponent());
     assertEquals("5.0", explanation(r, "DEBT_BURDEN").observedValue());
+  }
+
+  @Test void v3IncomeIntegrityWithholdsOverallIndexAt55AvailableWeight() throws Exception {
+    var credit = evidence("CREDIT",100,"""
+        {"summary":{"maximumDaysPastDue":90,"currentBalance":976,"sanctionedAmount":1000,"creditHistoryMonths":120,"recentEnquiries":1}}
+        """);
+    var cash = evidence("CASHFLOW",67,"""
+        {"currencyCode":"USD","metrics":{"completeMonthsAnalyzed":6,"averageMonthlyDebtPayments":50,"averageMonthlyOutflows":284.92}}
+        """);
+    cash.setAdapterVersion("1.6.0");
+    var all = List.of(credit,cash);
+    var r = service.assess(all,new EvidenceCoverageCalculator().calculate(all),new CreditBureauReconciliationService().reconcile(all));
+    assertEquals(null,r.riskIndex());
+    assertEquals("INSUFFICIENT_EVIDENCE",r.status());
+    assertEquals(55,r.calculationTrace().availableConfiguredWeight());
+    for (String key : List.of("DEBT_BURDEN","CASHFLOW_CAPACITY","INCOME_STABILITY")) assertEquals(null,explanation(r,key).score());
   }
 
   private RiskAssessment.DimensionExplanation explanation(RiskAssessment result, String key) {

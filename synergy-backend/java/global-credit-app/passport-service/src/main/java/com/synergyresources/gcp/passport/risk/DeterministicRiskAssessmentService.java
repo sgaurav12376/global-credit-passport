@@ -24,7 +24,7 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class DeterministicRiskAssessmentService {
-  public static final String MODEL_VERSION = "GCP_RULES_V1_8";
+  public static final String MODEL_VERSION = "GCP_RULES_V1_9";
 
   public RiskAssessment assess(
       List<NormalizedEvidence> evidence,
@@ -66,7 +66,10 @@ public class DeterministicRiskAssessmentService {
     );
     List<String> missing = dimensions.stream().filter(dimension -> !dimension.available())
         .map(RiskAssessment.Dimension::key).toList();
-    Integer index = coverage.sufficientForRiskAssessment() ? weightedIndex(dimensions) : null;
+    int eligibleWeight = dimensions.stream().filter(RiskAssessment.Dimension::available).mapToInt(RiskAssessment.Dimension::configuredWeight).sum();
+    boolean incomeIntegrityPilot = evidence.stream().anyMatch(e -> "CASHFLOW".equalsIgnoreCase(e.getDomain()) && "PLAID".equalsIgnoreCase(e.getProvider()) && "1.6.0".equals(e.getAdapterVersion()));
+    boolean eligible = !incomeIntegrityPilot || eligibleWeight >= 60;
+    Integer index = coverage.sufficientForRiskAssessment() && eligible ? weightedIndex(dimensions) : null;
     String status = index == null ? "INSUFFICIENT_EVIDENCE" : "CALCULATED";
     List<String> disclosures = new ArrayList<>();
     disclosures.add("Pilot risk intelligence only; this is not a lender approval decision");
@@ -77,6 +80,7 @@ public class DeterministicRiskAssessmentService {
     disclosures.add("Native bureau scores are preserved and are not averaged");
     disclosures.add("Native score range position is a reference, not a cross-bureau equivalence");
     disclosures.add("Recent enquiries use the reporting window defined by the source bureau");
+    if (incomeIntegrityPilot) disclosures.add("Plaid income integrity pilot requires at least 60 of 100 available factor weight; this is a conservative policy gate, not a validated threshold");
     if (!missing.isEmpty()) disclosures.add("Some risk dimensions are unavailable");
     RiskAssessment.CalculationTrace trace = calculationTrace(evidence, dimensions);
     List<RiskAssessment.NativeScoreReference> scoreReferences = nativeScoreReferences(
@@ -660,7 +664,7 @@ public class DeterministicRiskAssessmentService {
       List<NormalizedEvidence> evidence, String originCountry, String destinationCountry,
       Predicate<NormalizedEvidence> eligible
   ) {
-    return evidence.stream().filter(item -> "CASHFLOW".equals(item.getDomain())).filter(this::eligibleCashflow).filter(eligible)
+    return evidence.stream().filter(item -> "CASHFLOW".equals(item.getDomain())).filter(this::eligibleCashflow).filter(item -> !("PLAID".equalsIgnoreCase(item.getProvider()) && "1.6.0".equals(item.getAdapterVersion()))).filter(eligible)
         .max(countryAwareComparator(originCountry, destinationCountry)).orElse(null);
   }
 

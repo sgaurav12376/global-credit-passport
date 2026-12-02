@@ -124,6 +124,7 @@ class PassportShareServiceTest {
     assertFalse(result.report().has("globalProfile"));
     assertFalse(result.report().has("financialTrust"));
     assertFalse(result.report().has("underwritingReview"));
+    assertFalse(result.report().has("cashflowBridge"));
     JsonNode creditSummary = result.report().path("creditEvidenceSummary").get(0);
     assertEquals("US", creditSummary.path("countryCode").asText());
     assertEquals("CRS", creditSummary.path("provider").asText());

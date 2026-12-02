@@ -38,6 +38,27 @@ class CrossBorderCashflowTest {
   }
 
   private NormalizedEvidence us(boolean debtAvailable, boolean synthetic) {
+    // Explicit test-only eligible normalized evidence.
+    // This tests country selection, not income authentication.
+    var e = restrictedUs(debtAvailable, synthetic);
+    e.setAdapterVersion("TEST_ELIGIBLE_V1");
+    var payload = (com.fasterxml.jackson.databind.node.ObjectNode)
+        e.getPayload().deepCopy();
+    var metrics = (com.fasterxml.jackson.databind.node.ObjectNode)
+        payload.path("metrics");
+    metrics.put("averageMonthlyIncome", 7500);
+    metrics.put("averageMonthlyNetCashflow", 2100);
+    metrics.put("incomeStabilityPercent", 95);
+    if (debtAvailable) {
+      metrics.put("averageMonthlyDebtPayments", 1200);
+    } else {
+      metrics.remove("averageMonthlyDebtPayments");
+    }
+    e.setPayload(payload);
+    return e;
+  }
+
+  private NormalizedEvidence restrictedUs(boolean debtAvailable, boolean synthetic) {
     var source = json.createObjectNode();
     source.put("analyzedTransactions", 30);
     source.put("coverageStart", "2026-01-01");
@@ -79,6 +100,24 @@ class CrossBorderCashflowTest {
 
   private RiskAssessment.DimensionExplanation factor(RiskAssessment r, String key) {
     return r.dimensionExplanations().stream().filter(x -> key.equals(x.dimensionKey())).findFirst().orElseThrow();
+  }
+
+  @Test void restrictedPlaidIncomeCannotProduceIncomeDependentScores() {
+    var r = assess(restrictedUs(true, true));
+    for (String key : List.of(
+        "DEBT_BURDEN", "CASHFLOW_CAPACITY", "INCOME_STABILITY")) {
+      assertNull(factor(r, key).score());
+      assertNull(factor(r, key).observedValue());
+    }
+    assertNull(r.riskIndex());
+  }
+
+  @Test void restrictedPlaidCannotOverrideEligibleIndiaEvidence() {
+    var r = assess(india(true), restrictedUs(true, false));
+    assertEquals("IN", factor(r, "DEBT_BURDEN").sourceCountry());
+    assertEquals("20.0", factor(r, "DEBT_BURDEN").observedValue());
+    assertEquals("IN", factor(r, "CASHFLOW_CAPACITY").sourceCountry());
+    assertEquals("32.0", factor(r, "CASHFLOW_CAPACITY").observedValue());
   }
 
   @Test void indiaOnlyUsesInrRatiosAndSyntheticProvenance() {

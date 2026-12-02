@@ -9,8 +9,8 @@ import java.util.function.Predicate;
 /** Supplemental analytics only. No scoring inputs, raw identifiers or merchant data in output. */
 public final class FinancialIntelligence {
   private FinancialIntelligence() {}
-  public static final String VERSION = "GCP_FINANCIAL_INTELLIGENCE_V2";
-  public static boolean supportedVersion(String version){return VERSION.equals(version)||"GCP_FINANCIAL_INTELLIGENCE_V1".equals(version);}
+  public static final String VERSION = "GCP_FINANCIAL_INTELLIGENCE_V3";
+  public static boolean supportedVersion(String version){return VERSION.equals(version)||"GCP_FINANCIAL_INTELLIGENCE_V2".equals(version)||"GCP_FINANCIAL_INTELLIGENCE_V1".equals(version);}
   public record Account(String item, String id, String type, String subtype, String mask,
       String currency, BigDecimal current, BigDecimal available, BigDecimal limit) {}
   public record Transaction(String item, String account, LocalDate date, String currency,
@@ -30,7 +30,9 @@ public final class FinancialIntelligence {
       int recurringCreditCandidates, int recurringDebitCandidates, int negativeNetInteriorMonths,
       List<Category> incoming, List<Category> outgoing) {}
   public record Result(String methodology, int unconfirmedCurrencyAccounts,
-      int unassignedTransactionsExcluded, List<CurrencyProfile> currencies) {}
+      int unassignedTransactionsExcluded, List<CurrencyProfile> currencies, List<Reconciliation.Summary> reconciliation) {
+    public Result(String methodology,int unconfirmedCurrencyAccounts,int unassignedTransactionsExcluded,List<CurrencyProfile> currencies){this(methodology,unconfirmedCurrencyAccounts,unassignedTransactionsExcluded,currencies,null);}
+  }
   private record Key(String item, String id) {}
   private record Overlap(String type, String subtype, String mask) {}
   private record Recurring(Key account, String merchant, boolean credit) {}
@@ -74,8 +76,8 @@ public final class FinancialIntelligence {
     if(t.amount().signum()<0){
       if(p.equals("TRANSFER_IN")||d.startsWith("TRANSFER_IN_"))return "Transfer in";
       if(d.contains("REFUND")||d.contains("REVERSAL"))return "Refund / reversal";
-      if(d.equals("INCOME_WAGES"))return "Wages";
-      if(d.equals("INCOME_INTEREST_EARNED"))return "Interest";
+      if(p.equals("INCOME")&&d.equals("INCOME_WAGES"))return "Wages";
+      if(p.equals("INCOME")&&d.equals("INCOME_INTEREST_EARNED"))return "Interest";
       if(p.equals("INCOME"))return "Other identified income";
       return "Other credits";
     }
@@ -92,7 +94,7 @@ public final class FinancialIntelligence {
       default -> "Other outflows";
     };
   }
-  private static boolean income(String c){return c.equals("Wages")||c.equals("Other identified income")||c.equals("Interest")||c.equals("Probable recurring income");}
+  private static boolean income(String c){return c.equals("Wages");}
   private static Recurring creditKey(Transaction t){
     return new Recurring(new Key(t.item(),t.account()),text(t.merchant()).replaceAll("\\s+"," "),true);
   }
@@ -140,11 +142,13 @@ public final class FinancialIntelligence {
       eligible.computeIfAbsent(c,k->new ArrayList<>()).add(t);
     }
     List<CurrencyProfile> result=new ArrayList<>();
+    List<Reconciliation.Summary> reconciliation=new ArrayList<>();
     for(var entry:groups.entrySet()){
       String c=entry.getKey();var list=eligible.getOrDefault(c,List.of());var byMonth=new TreeMap<YearMonth,List<Transaction>>();
       for(Transaction t:list)byMonth.computeIfAbsent(YearMonth.from(t.date()),k->new ArrayList<>()).add(t);
       YearMonth first=byMonth.isEmpty()?null:byMonth.firstKey(),last=byMonth.isEmpty()?null:byMonth.lastKey();
       Set<Recurring> probable=probableIncome(list,first,last,c);
+      reconciliation.add(Reconciliation.analyze(c,entry.getValue(),list,first,last));
       List<Month> months=new ArrayList<>();var in=new TreeMap<String,Bucket>();var out=new TreeMap<String,Bucket>();
       Map<Recurring,Set<YearMonth>> recurring=new HashMap<>();int interiors=0,negative=0;
       for(var me:byMonth.entrySet()){
@@ -153,8 +157,11 @@ public final class FinancialIntelligence {
         BigDecimal inc=ZERO,other=ZERO,spent=ZERO,paid=ZERO,tin=ZERO,tout=ZERO;
         for(Transaction t:me.getValue()){
           if(t.amount().signum()==0)continue;
-          String cat=classify(t);if(interior&&candidate(t)&&probable.contains(creditKey(t)))cat="Probable recurring income";BigDecimal amount=t.amount().abs();boolean credit=t.amount().signum()<0;
-          if(interior)(credit?in:out).computeIfAbsent(cat,k->new Bucket()).add(amount);
+          String cat=classify(t);if(interior&&candidate(t)&&probable.contains(creditKey(t)))cat="Unclassified recurring credits";BigDecimal amount=t.amount().abs();boolean credit=t.amount().signum()<0;
+          if(interior){
+            String bucket=cat.equals("Transfer in")&&IncomeEvidence.interestHint(t.merchant(),t.detail())?"Transfer in - interest classification conflict":cat;
+            (credit?in:out).computeIfAbsent(bucket,k->new Bucket()).add(amount);
+          }
           if(credit){if(cat.equals("Transfer in"))tin=tin.add(amount);else if(income(cat))inc=inc.add(amount);else other=other.add(amount);}
           else if(cat.equals("Transfer out"))tout=tout.add(amount);else {spent=spent.add(amount);if(cat.equals("Debt payments"))paid=paid.add(amount);}
           if(interior&&!text(t.merchant()).isEmpty()&&!cat.startsWith("Transfer")&&!cat.equals("Refund / reversal"))
@@ -167,6 +174,6 @@ public final class FinancialIntelligence {
       int recurringIn=0,recurringOut=0;for(var r:recurring.entrySet())if(r.getValue().size()>=3){if(r.getKey().credit())recurringIn++;else recurringOut++;}
       result.add(new CurrencyProfile(c,accounts(entry.getValue()),List.copyOf(months),interiors,Math.max(0,expected-interiors),pending.getOrDefault(c,0),invalid.getOrDefault(c,0),recurringIn,recurringOut,negative,categories(in),categories(out)));
     }
-    return new Result(VERSION,unknown,unassigned,List.copyOf(result));
+    return new Result(VERSION,unknown,unassigned,List.copyOf(result),List.copyOf(reconciliation));
   }
 }

@@ -14,7 +14,8 @@ final class UnderwritingReviewPublication {
     boolean test=trust.path("testEvidence").asBoolean(false);
     for(String flag:List.of("creditSimulated","creditProviderTest","usCreditProviderTest","openBankingSandbox","identitySandbox"))test|=document.path("evidenceEnvironment").path(flag).asBoolean(false);
     var cash=new ArrayList<UnderwritingReview.Cashflow>();
-    if("GCP_FINANCIAL_INTELLIGENCE_V2".equals(fi.path("methodology").asText())){
+    boolean v3="GCP_FINANCIAL_INTELLIGENCE_V3".equals(fi.path("methodology").asText());
+    if(v3||"GCP_FINANCIAL_INTELLIGENCE_V2".equals(fi.path("methodology").asText())){
       for(JsonNode p:fi.path("currencies")){
         var ms=new ArrayList<UnderwritingReview.Month>();
         for(JsonNode m:p.path("months"))if(m.path("interiorMonth").asBoolean(false))ms.add(new UnderwritingReview.Month(
@@ -23,9 +24,14 @@ final class UnderwritingReviewPublication {
         cash.add(new UnderwritingReview.Cashflow(p.path("currency").asText(),ms,count(p,"interiorMonthsMissing"),count(a,"potentialOverlapRecords"),count(a,"missingMaskRecords"),count(a,"borrowingRecords"),count(a,"debtBalancesAvailable"),count(p,"invalidExcluded")));
       }
     }
-    return mapper.valueToTree(UnderwritingReview.build(test,integer(risk,"riskIndex"),integer(risk.path("confidence"),"score"),integer(risk.path("confidence"),"consistencyComponent"),
+    com.fasterxml.jackson.databind.node.ObjectNode result=mapper.valueToTree(UnderwritingReview.build(test,integer(risk,"riskIndex"),integer(risk.path("confidence"),"score"),integer(risk.path("confidence"),"consistencyComponent"),
       integer(trust,"countriesConsidered"),integer(trust,"representedCountries"),integer(trust,"countriesNeedingReview"),integer(trust,"declaredObligationCountries"),cash,
       count(fi,"unconfirmedCurrencyAccounts")>0||count(fi,"unassignedTransactionsExcluded")>0));
+    if(v3){
+      for(JsonNode row:result.path("cashflow"))((com.fasterxml.jackson.databind.node.ObjectNode)row).putNull("probableMonthlyIncome");
+      ((com.fasterxml.jackson.databind.node.ArrayNode)result.path("actions")).add("INCOME_EVIDENCE_REQUIRED");
+    }
+    return result;
   }
   private static Integer integer(JsonNode n,String k){var v=n.path(k);return v.isIntegralNumber()&&v.canConvertToInt()&&v.intValue()>=0?v.intValue():null;}
   private static int count(JsonNode n,String k){var v=integer(n,k);return v==null?0:v;}

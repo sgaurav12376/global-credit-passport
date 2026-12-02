@@ -1,5 +1,6 @@
 import type { GlobalProfile, CountryHistoryEntry, FinancialTrust } from "../lib/globalProfile";
 import type { UnderwritingReview } from "../lib/underwriting";
+import type { CashflowBridge } from "../lib/assurance";
 import type { FinancialIntelligence } from "../lib/financialIntelligence";
 import { getAccessToken } from "../auth/auth";
 
@@ -111,6 +112,7 @@ export type PassportOutput = {
     };
     financialEvidenceSummary?: FinancialEvidenceSummary[];
     financialIntelligence?: FinancialIntelligence;
+    cashflowBridge?: CashflowBridge;
     globalProfile?: GlobalProfile;
     financialTrust?: FinancialTrust;
     underwritingReview?: UnderwritingReview;
@@ -381,6 +383,7 @@ export type SharedPassport = {
     }>;
     financialEvidenceSummary?: FinancialEvidenceSummary[];
     financialIntelligence?: FinancialIntelligence;
+    cashflowBridge?: CashflowBridge;
     globalProfile?: GlobalProfile;
     financialTrust?: FinancialTrust;
     underwritingReview?: UnderwritingReview;

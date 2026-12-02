@@ -333,6 +333,8 @@ public class PassportShareService {
     // Copy the aggregate from the immutable authorized output; never query live accounts here.
     var supplemental = FinancialIntelligencePublication.from(objectMapper, source.path("financialIntelligence"));
     if (supplemental != null) report.set("financialIntelligence", supplemental);
+    var bridge = CashflowBridge.lenderView(objectMapper, source.path("cashflowBridge"));
+    if (bridge != null) report.set("cashflowBridge", bridge);
     return report;
   }
 

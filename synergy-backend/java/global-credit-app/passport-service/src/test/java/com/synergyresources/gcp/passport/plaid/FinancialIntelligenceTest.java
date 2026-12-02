@@ -33,13 +33,13 @@ class FinancialIntelligenceTest {
     var r=FinancialIntelligence.analyze(List.of(a("item","a","depository","1234","USD","100")),List.of(t("2026-01-01","-5",false,"USD","INCOME",""),t("2026-02-01","-5",false,"USD","INCOME",""),t("2026-03-01","-5",false,"USD","INCOME",""),t("2026-04-01","-5",false,"USD","INCOME",""),t("2026-05-01","-5",false,"USD","INCOME","")));
     var p=r.currencies().get(0);assertEquals(1,p.recurringCreditCandidates());assertEquals(3,p.interiorMonthsObserved());assertFalse(p.months().get(0).interiorMonth());assertFalse(p.months().get(4).interiorMonth());
   }
-  @Test void recurringUncategorizedCreditIsProbableNotWages(){
+  @Test void recurringUncategorizedCreditIsNotIncome(){
     var rows=new java.util.ArrayList<FinancialIntelligence.Transaction>();
     for(int m=1;m<=5;m++)rows.add(t(String.format("2026-%02d-01",m),"-1000",false,"USD","",""));
     var p=FinancialIntelligence.analyze(List.of(a("item","a","depository","1234","USD","100")),rows).currencies().get(0);
-    assertEquals(n("1000"),p.months().get(1).identifiedIncome());
-    assertEquals(n("0"),p.months().get(1).otherCredits());
-    assertEquals("Probable recurring income",p.incoming().get(0).name());
+    assertEquals(n("0"),p.months().get(1).identifiedIncome());
+    assertEquals(n("1000"),p.months().get(1).otherCredits());
+    assertEquals("Unclassified recurring credits",p.incoming().get(0).name());
     assertEquals(n("3000"),p.incoming().get(0).amount());
   }
   @Test void transfersRefundsPendingAndNonUsdDoNotPromote(){

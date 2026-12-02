@@ -1,9 +1,14 @@
+import AssessmentAvailability from '../components/AssessmentAvailability';
 import { useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import CrossBorderFinancialProfile from "../components/CrossBorderFinancialProfile";
 import FinancialIntelligencePanel from "../components/FinancialIntelligencePanel";
 import FinancialTrustPanel from "../components/FinancialTrustPanel";
 import UnderwritingReviewPanel from "../components/UnderwritingReviewPanel";
+import AssurancePanel from "../components/AssurancePanel";
+import ExecutiveReport from "../components/ExecutiveReport";
+import {exportReport} from "../lib/reportExport";
+import "../components/Assurance.css";
 import AssessmentEvidenceNotice from "../components/AssessmentEvidenceNotice";
 import { countryCode, countryRecords } from "../lib/countryRecords";
 import { countryFlag } from "../lib/borrowerTerminology";
@@ -206,7 +211,8 @@ export default function LenderPassport() {
   const countries = countryRecords(report.corridor.originCountry,report.corridor.destinationCountry,countryCredit,report.financialEvidenceSummary || []);
   const selectedCountry = countries.some(c=>c.code===recordCountry) ? recordCountry : "";
   return <div className="page-bg workspace-bg"><main ref={reportRef} className="lender-report gcp-compact lender-workspace">
-    <header className="lender-report-header"><div><span className="brand-mark">GCP</span><b>Global Credit Passport</b></div><div className="lender-report-tools"><button className="text-button print-report-button" type="button" onClick={() => window.print()}>Print / Save PDF</button><span className="status-pill light">Authorized access</span></div></header>
+    <header className="lender-report-header"><div><span className="brand-mark">GCP</span><b>Global Credit Passport</b></div><div className="lender-report-tools"><button className="text-button print-report-button" type="button" onClick={() => exportReport(reportRef.current,true)}>Executive PDF</button><button className="text-button print-report-button" type="button" onClick={() => exportReport(reportRef.current,false)}>Technical report</button><span className="status-pill light">Authorized access</span></div></header>
+    <ExecutiveReport share={share}/>
     <section className="simple-card lw-subject">
       <span className="eyebrow">AUTHORIZED LENDER REPORT</span>
       <div className="lender-subject"><div><h1>{report.subject.fullName}</h1><p>{countryFlag(countryCode(report.corridor.originCountry))} {lenderCountryName(countryCode(report.corridor.originCountry))} → {countryFlag(countryCode(report.corridor.destinationCountry))} {lenderCountryName(countryCode(report.corridor.destinationCountry))} · {words(report.corridor.purpose)}</p></div><div><small>Shared with</small><b>{share.recipientName}</b><small>Expires {new Date(share.expiresAt).toLocaleString()}</small></div></div>
@@ -230,7 +236,7 @@ export default function LenderPassport() {
       <p className="lender-decision-note">Profile index is not a credit score or approval recommendation.</p>
     </section>
     <UnderwritingReviewPanel value={report.underwritingReview} lender/>
-    <FinancialTrustPanel value={report.financialTrust} lender/>
+    <details className="gcp-trust-detail"><summary>Detailed coverage and evidence policy</summary><FinancialTrustPanel value={report.financialTrust} lender/></details>
     <section className="simple-card lw-limitations"><h3>Key information gaps</h3><p>Affordability not established. Review contractual repayments, overseas obligations and possible account overlap.</p><button className="text-button" type="button" onClick={()=>setTab("capacity")}>Review financial capacity</button><button className="text-button" type="button" onClick={()=>setTab("review")}>Open application review ({documentRequests.length} document requests)</button></section>
     </div>
     <div className="lw-panel lw-records" hidden={tab!=="records"} aria-label="Country financial records">
@@ -244,7 +250,8 @@ export default function LenderPassport() {
     <div className="lw-panel lw-capacity" hidden={tab!=="capacity"} aria-label="Financial capacity">
       <h2>Financial capacity</h2>
       {countryCode(report.corridor.destinationCountry) === "US" && <FinancialIntelligencePanel value={report.financialIntelligence}/>}
-      <details className="fi-legacy-details" open={!report.financialIntelligence}><summary>Legacy assessment metrics · country banking evidence</summary><CrossBorderFinancialProfile category="banking" evidence={report.financialEvidenceSummary} origin={report.corridor.originCountry} destination={report.corridor.destinationCountry} credit={countryCredit}/></details>
+      <AssurancePanel value={report.financialIntelligence} bridge={report.cashflowBridge}/>
+      <details className="fi-legacy-details" open={!report.financialIntelligence}><summary>{report.financialIntelligence?.methodology === "GCP_FINANCIAL_INTELLIGENCE_V3" ? "Assessment-eligible metrics · country banking evidence" : "Legacy assessment metrics · country banking evidence"}</summary><CrossBorderFinancialProfile category="banking" evidence={report.financialEvidenceSummary} origin={report.corridor.originCountry} destination={report.corridor.destinationCountry} credit={countryCredit}/></details>
       <section className="simple-card lw-limitations"><h3>Outstanding financial information</h3><dl>{["Total outstanding debt","Required monthly repayments","Continuing overseas obligations","Overall affordability"].map(label=><div key={label}><dt>{label}</dt><dd>Not established</dd></div>)}</dl><p>Observed repayments ≠ contractual repayments.</p></section>
     </div>
     <div className="lw-panel lw-review" hidden={tab!=="review"} aria-label="Application review">
@@ -300,7 +307,7 @@ export default function LenderPassport() {
       {risk.dimensionExplanations?.some((item) => ["DEBT_BURDEN", "CASHFLOW_CAPACITY", "INCOME_STABILITY"].includes(item.dimensionKey) && item.sourceCountry?.toUpperCase() === report.corridor.destinationCountry.toUpperCase()) && <div className="assessment-interpretation"><b>Affordability evidence scope</b><p>Debt burden and cash-flow factors currently reflect {report.corridor.destinationCountry} account activity. Continuing {report.corridor.originCountry} obligations are reviewed separately and are not combined across currencies without an auditable conversion.</p></div>}
       {Boolean(risk.dimensionExplanations?.length) && <details className="standardization-trace"><summary>View calculation methodology</summary><div className="standardization-list">{risk.dimensionExplanations?.map((item) => <article key={item.dimensionKey}><header><b>{words(item.dimensionKey)}</b><em>{item.score == null ? "Excluded" : `${item.score}/100`}</em></header><dl><div><dt>Observed result</dt><dd>{friendlyObservedValue(item.standardizedMetric, item.observedValue, item.unit)}</dd></div><div><dt>Evidence source</dt><dd>{friendlyEvidenceSource(item.sourceProvider, item.sourceCountry, item.evidenceStatus === "SYNTHETIC")}</dd></div><div><dt>Scoring rule</dt><dd>{item.scoringRule}</dd></div><div><dt>Weighted contribution</dt><dd>{item.weightedContribution == null ? "Excluded" : `${item.weightedContribution} points before available-weight normalization`}</dd></div></dl></article>)}</div></details>}
       {risk.crossBorderContext && <section className="cross-border-context"><span className="eyebrow">CROSS-BORDER INTERPRETATION</span><p><b>Evidence countries:</b> {risk.crossBorderContext.evidenceCountries.join(", ") || "Not recorded"}</p><p>{risk.crossBorderContext.currencyTreatment}</p><p>{risk.crossBorderContext.destinationPolicyTreatment}</p><ul>{risk.crossBorderContext.comparabilityNotes.map((note) => <li key={note}>{note}</li>)}</ul></section>}
-      {trace && (trace.availableConfiguredWeight > 0 && risk.riskIndex != null ? <div className="formula-box"><code>({risk.dimensions.filter((item) => item.available).map((item) => `${item.score} × ${item.configuredWeight}`).join(" + ")}) ÷ {trace.availableConfiguredWeight} = {risk.riskIndex}</code><small>{trace.availableConfiguredWeight} of {trace.totalConfiguredWeight} configured weight was available. Missing dimensions were excluded, not treated as zero.</small></div> : <div className="formula-box"><b>No scorable dimensions are currently available.</b><small>Connected evidence did not contain the structured metrics required by the current rules. No risk index was calculated.</small></div>)}
+      {trace && (trace.availableConfiguredWeight > 0 && risk.riskIndex != null ? <div className="formula-box"><code>({risk.dimensions.filter((item) => item.available).map((item) => `${item.score} × ${item.configuredWeight}`).join(" + ")}) ÷ {trace.availableConfiguredWeight} = {risk.riskIndex}</code><small>{trace.availableConfiguredWeight} of {trace.totalConfiguredWeight} configured weight was available. Missing dimensions were excluded, not treated as zero.</small></div> : <AssessmentAvailability risk={risk}/>)}
       <p className="risk-disclosure">Supporting-information readiness measures completeness and usability of the evidence. It does not increase or decrease the profile index.</p>
       </div>
       </details>
