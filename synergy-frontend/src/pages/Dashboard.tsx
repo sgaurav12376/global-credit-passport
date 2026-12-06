@@ -1,4 +1,3 @@
-import AssessmentAvailability from '../components/AssessmentAvailability';
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { getLatestPassport, getPassportHistory, getPassportOutput, getPassportShares, getBorrowerDocumentRequests, subscribeBorrowerReviewEvents } from "../api/passport";
@@ -9,20 +8,20 @@ import OpenBankingEvidence from "../components/OpenBankingEvidence";
 import CrossBorderFinancialProfile from "../components/CrossBorderFinancialProfile";
 import FinancialIntelligencePanel from "../components/FinancialIntelligencePanel";
 import "../components/GlobalProfile.css";
-import AssessmentEvidenceNotice from "../components/AssessmentEvidenceNotice";
-import { borrowerFactorGroup, borrowerFactorLabel } from "../lib/borrowerAssessment";
+import { borrowerFactorGroup } from "../lib/borrowerAssessment";
 import "../components/BorrowerAssessment.css";
 import "../components/BorrowerHome.css";
+import "../components/BorrowerConsumerProfile.css";
 import "../components/BorrowerRecords.css";
 import "../components/BorrowerRefinement.css";
 import { FinanceIcon, ProfileRing } from "../components/BorrowerVisuals";
-import { borrowerSource, countryFlag } from "../lib/borrowerTerminology";
+import { countryFlag } from "../lib/borrowerTerminology";
 import type { RecordCategory } from "../lib/borrowerTerminology";
 import { countryRecords } from "../lib/countryRecords";
 import { dashboardActions } from "../lib/dashboardActions";
 import { countryCode } from "../lib/countryRecords";
 import type { CountryCreditRecord } from "../lib/countryRecords";
-import { friendlyBureauLabel, friendlyObservedValue } from "../lib/evidenceLabels";
+import { friendlyBureauLabel } from "../lib/evidenceLabels";
 
 const PASSPORT_LS_KEY = "gcp.passportInit";
 
@@ -91,58 +90,86 @@ function evidenceNativeScore(evidence: NonNullable<PassportOutput["document"]["n
   return { value, minimum, maximum };
 }
 
-type ProfileRisk = NonNullable<PassportOutput["document"]["riskAssessment"]>;
-
-function BorrowerProfileInsights({risk, onExplore}: {risk?: ProfileRisk; onExplore?: () => void}) {
-  const insights = (risk?.dimensions || []).flatMap(d => {
-    const group = borrowerFactorGroup(d);
-    if (group === "missing") return [];
-    const e = risk?.dimensionExplanations?.find(x => x.dimensionKey === d.key);
-    if (!e || e.evidenceStatus === "MISSING" || e.observedValue == null || !String(e.observedValue).trim()) return [];
-    const n = Number(e.observedValue);
-    const amount = Number.isFinite(n) && n >= 0 ? new Intl.NumberFormat(undefined,{maximumFractionDigits:1}).format(n) : null;
-    const percent = amount !== null && e.unit === "PERCENT";
-    let statement = "";
-    switch (e.standardizedMetric) {
-      case "credit.repayment_behavior":
-        statement = d.score === 100 ? "Your assessed credit records show no reported late payments, defaults or write-offs." : "Your assessed credit records contain payment issues that need attention.";
-        break;
-      case "credit.utilization_ratio":
-        if (percent) statement = `You are using ${amount}% of your available credit${group === "attention" ? "; credit usage needs attention" : ""}.`;
-        break;
-      case "credit.history_months":
-        if (amount !== null && e.unit === "MONTHS") statement = `Your assessed credit history spans ${n >= 12 && Number.isInteger(n) ? `${Math.floor(n / 12)} ${Math.floor(n / 12) === 1 ? "year" : "years"}${n % 12 ? ` and ${n % 12} ${n % 12 === 1 ? "month" : "months"}` : ""}` : `${amount} ${n === 1 ? "month" : "months"}`}.`;
-        break;
-      case "credit.recent_enquiries":
-        if (amount !== null && e.unit === "COUNT") statement = `Your records show ${amount} recent credit ${n === 1 ? "check" : "checks"}.`;
-        break;
-      case "cashflow.debt_to_income_ratio":
-        if (percent) statement = `Recorded debt repayments equal ${amount}% of identified income${group === "attention" ? "; this needs attention" : ""}.`;
-        break;
-      case "cashflow.net_cashflow_to_income_ratio":
-        if (Number.isFinite(n) && e.unit === "PERCENT") statement = n >= 0 ? `Recorded net cash flow equals ${amount}% of identified income.` : "Recorded outflows exceed the income identified in the analyzed records.";
-        break;
-      case "cashflow.income_stability_percent":
-        if (percent) statement = group === "attention" ? "Your recorded income consistency needs attention." : "Your recorded income shows positive consistency under the current assessment.";
-        break;
+type ProfileDocument = PassportOutput["document"];
+type ProfileRow = {key:string; label:string; value:string; note?:string; source?:string; category:RecordCategory};
+const profileNumber = (n:number) => new Intl.NumberFormat(undefined,{maximumFractionDigits:1}).format(n);
+const finiteProfile = (v:unknown): v is number => typeof v === "number" && Number.isFinite(v);
+function profileMonths(n:number) {
+  const y=Math.floor(n/12), m=n%12;
+  return [y ? `${y} ${y===1?"year":"years"}` : "", m || !y ? `${m} ${m===1?"month":"months"}` : ""].filter(Boolean).join(", ");
+}
+function profileMoney(n:number,currency:string) {
+  return new Intl.NumberFormat(undefined,{style:"currency",currency,currencyDisplay:"code",maximumFractionDigits:2}).format(n);
+}
+function BorrowerProfileInsights({doc, destination, onRecords}: {doc:ProfileDocument; destination:string; onRecords:(country:string, category:RecordCategory)=>void}) {
+  const risk=doc.riskAssessment;
+  const creditGroups=new Map<string,ProfileRow[]>();
+  const cashGroups=new Map<string,{country:string; currency:string; rows:ProfileRow[]; note:string}>();
+  const addCredit=(code:string,row:ProfileRow)=>{if(!code)return; const rows=creditGroups.get(code)||[]; if(!rows.some(r=>r.key===row.key)) rows.push(row); creditGroups.set(code,rows);};
+  for(const d of risk?.dimensions||[]) {
+    if(borrowerFactorGroup(d)==="missing")continue;
+    const e=risk?.dimensionExplanations?.find(x=>x.dimensionKey===d.key);
+    if(!e||e.evidenceStatus==="MISSING"||e.observedValue==null||!String(e.observedValue).trim()||!e.sourceCountry)continue;
+    const code=countryCode(e.sourceCountry), raw=String(e.observedValue).trim(), n=Number(raw);
+    const source=e.sourceSystem?friendlyBureauLabel(e.sourceSystem):undefined;
+    const row:ProfileRow={key:d.key,label:"",value:"",source,category:"credit"};
+    switch(e.standardizedMetric){
+      case "credit.repayment_behavior": {
+        const parts:string[]=[];
+        const fields:[RegExp,(v:number)=>string][]=[[/^max DPD\s+(\d+)$/i,v=>v===0?"No payment delays reported":`Longest reported delay: ${v} ${v===1?"day":"days"}`],[/^overdue\/default accounts\s+(\d+)$/i,v=>`${v} ${v===1?"account":"accounts"} reported overdue or in default`],[/^written-off accounts\s+(\d+)$/i,v=>`${v} ${v===1?"account":"accounts"} reported written off`]];
+        for(const [pattern,label] of fields){const match=raw.split(";").map(s=>s.trim()).map(s=>s.match(pattern)).find(Boolean);if(match)parts.push(label(Number(match[1])));}
+        if(parts.length){row.label="Payment History";row.value=parts.join(" · ");}break;
+      }
+      case "credit.utilization_ratio":break; // Aggregate sanctioned credit is not revolving utilization.
+      case "credit.history_months":if(e.unit==="MONTHS"&&Number.isInteger(n)&&n>=0){row.label="Credit History";row.value=profileMonths(n);}break;
+      case "credit.recent_enquiries":if(e.unit==="COUNT"&&Number.isInteger(n)&&n>=0){row.label="Credit Inquiries";row.value=profileNumber(n);}break;
     }
-    if (!statement) return [];
-    return [{key:d.key,group,statement,country:e.sourceCountry ? countryLabel(e.sourceCountry) : ""}];
-  });
-  const ordered = [...insights.filter(x=>x.group === "attention"), ...insights.filter(x=>x.group === "supporting")];
-  // Keep the Home summary short, but include a positive indicator when available.
-  const visible = onExplore ? ordered.slice(0,4) : ordered;
-  const positive = insights.find(x=>x.group === "supporting");
-  if (onExplore && visible.length === 4 && positive && !visible.some(x=>x.group === "supporting")) visible[3] = positive;
-  const index = risk?.riskIndex;
-  const hasIndex = risk?.status === "CALCULATED" && typeof index === "number" && Number.isFinite(index) && index >= 0 && index <= 100;
-  return <section className="bh-section bh-insights" aria-label="Your Profile Insights">
-    <h3>Your Profile Insights</h3>
-    {hasIndex && <div className="bh-insight-index"><ProfileRing value={index}/><div><b>Financial Profile Index</b><p className="bh-muted">GCP assessment of your available records, separate from bureau credit scores.</p></div></div>}
-    {visible.length > 0 ? <ul className="bh-insight-list">{visible.map(item=><li key={item.key}><span className={`bh-insight-mark ${item.group}`} aria-hidden="true">{item.group === "supporting" ? "✓" : "!"}</span><div><span>{item.statement}</span>{item.country && <small>{item.country} records</small>}</div></li>)}</ul> : <p className="bh-muted">Financial insights are not available from the current assessment.</p>}
-    {!hasIndex && <p className="bh-muted">An overall profile index could not be calculated from the available information.</p>}
-    {onExplore && <button type="button" className="bh-task-button bh-insight-action" onClick={onExplore}>View Financial Profile <span aria-hidden="true">›</span></button>}
-    <small className="bh-muted">Based on your available financial information. Final approval is subject to lender review.</small>
+    if(row.label)addCredit(code,row);
+  }
+  // Use only the selected credit evidence, never add overlapping bureau account counts.
+  const selected=risk?.assessmentEvidence;
+  if(selected){
+    const code=countryCode(selected.countryCode);
+    const candidates=(doc.normalizedEvidence||[]).filter(e=>e.domain==="CREDIT"&&countryCode(e.countryCode)===code&&e.provider===selected.provider&&e.sourceSystem===selected.sourceSystem);
+    if(candidates.length===1){const summary=candidates[0].dataset?.summary;if(summary&&typeof summary==="object"&&"activeAccounts" in summary&&finiteProfile(summary.activeAccounts)&&Number.isInteger(summary.activeAccounts)&&summary.activeAccounts>=0)addCredit(code,{key:"active",label:"Active Credit Accounts (reported)",value:profileNumber(summary.activeAccounts),source:friendlyBureauLabel(selected.sourceSystem),category:"credit"});}
+  }
+  // V3 is currently US-linked in the Records implementation. Currency alone does not establish country.
+  const fi=doc.financialIntelligence;
+  if(countryCode(destination)==="US"&&fi?.methodology==="GCP_FINANCIAL_INTELLIGENCE_V3")for(const p of fi.currencies){
+    if(!/^[A-Z]{3}$/.test(p.currency))continue;
+    const matching=(doc.financialEvidenceSummary||[]).filter(r=>countryCode(r.countryCode)==="US"&&r.currencyCode===p.currency);
+    if(!matching.length)continue;
+    const months=p.months.filter(m=>m.interiorMonth);
+    if(!months.length||new Set(months.map(m=>m.month)).size!==months.length)continue;
+    const valid=months.every(m=>[m.identifiedIncome,m.otherCredits,m.outflows,m.debtPayments,m.transferIn,m.transferOut].every(v=>finiteProfile(v)&&v>=0)&&finiteProfile(m.netActivityExcludingTransfers));
+    if(!valid)continue;
+    const total=(f:(m:typeof months[number])=>number)=>months.reduce((sum,m)=>sum+f(m),0);
+    const avg=(f:(m:typeof months[number])=>number)=>total(f)/months.length;
+    const money=(n:number)=>profileMoney(n,p.currency);
+    const positive=months.filter(m=>m.netActivityExcludingTransfers>0).length;
+    const negative=months.filter(m=>m.netActivityExcludingTransfers<0).length;
+    const rows:ProfileRow[]=[
+      {key:"credits",label:"Average Monthly Inflows",value:money(avg(m=>m.identifiedIncome+m.otherCredits)),category:"banking"},
+      {key:"outflows",label:"Average Monthly Outflows",value:money(avg(m=>m.outflows)),category:"banking"},
+      {key:"repayments",label:"Observed Monthly Debt Repayments",value:money(avg(m=>m.debtPayments)),note:"Included in outflows; observed payments only.",category:"banking"},
+      {key:"net",label:"Average Monthly Net Cash Flow",value:money(avg(m=>m.netActivityExcludingTransfers)),category:"banking"},
+      {key:"consistency",label:"Cash Flow Consistency",value:`${positive} of ${months.length} months positive`,note:negative?`${negative} ${negative===1?"month":"months"} negative.`:undefined,category:"banking"},
+    ];
+    const transferOut=total(m=>m.transferOut), transferIn=total(m=>m.transferIn);
+    const note=transferOut>0||transferIn>0?`Transfers excluded: ${money(transferOut)} out / ${money(transferIn)} in. `:"";
+    cashGroups.set(p.currency,{country:"US",currency:p.currency,rows,note:`${months.length} observed ${months.length===1?"month":"months"} · Excluding transfers. ${note}Inflows are not necessarily income; net cash flow is not disposable income.`.trim()});
+  }
+  const index=risk?.riskIndex;
+  const hasIndex=risk?.status==="CALCULATED"&&finiteProfile(index)&&index>=0&&index<=100;
+  const renderRows=(code:string,rows:ProfileRow[])=> <ul className="bp-summary-list">{rows.map(r=><li key={r.key}><button type="button" className="bp-summary-row" onClick={()=>onRecords(code,r.category)}><span className="bp-summary-copy"><b>{r.label}</b><strong>{r.value}</strong>{r.note&&<small>{r.note}</small>}</span><span aria-hidden="true">›</span></button></li>)}</ul>;
+  return <section className="bp-consumer" aria-label="Financial profile insights">
+    <h2>Your Profile Insights</h2>
+    {hasIndex&&<div className="bp-summary-card bp-summary-index"><ProfileRing value={index}/><div><b>Financial Profile Index</b><p>GCP assessment of available records, separate from bureau credit scores.</p></div></div>}
+    {[...creditGroups].map(([code,rows])=><section className="bp-summary-card" key={`credit-${code}`}><h3>Credit Profile · {countryFlag(code)} {countryLabel(code)}</h3><p className="bp-summary-note">Selected report observations · {Array.from(new Set(rows.map(r=>r.source).filter(Boolean))).join(", ") || "Published assessment"}</p>{renderRows(code,rows)}</section>)}
+    {creditGroups.size>0&&Object.values(doc.creditReconciliation?.summaryRanges||{}).some(r=>r.disagreement)&&<p className="bp-summary-note">Some credit reports show different figures. Select a credit item to review the underlying records.</p>}
+    {[...cashGroups.values()].map(g=><section className="bp-summary-card" key={`cash-${g.currency}`}><h3>Cash Flow Profile · {countryFlag(g.country)} {countryLabel(g.country)} ({g.currency})</h3>{renderRows(g.country,g.rows)}<p className="bp-summary-note">{g.note}</p></section>)}
+    {!hasIndex&&!creditGroups.size&&!cashGroups.size&&<p>View your financial records as they become available.</p>}
+    <p className="bp-summary-note">Based on your available financial information. Final approval is subject to lender review.</p>
   </section>;
 }
 
@@ -163,10 +190,8 @@ export default function Dashboard() {
   const active = useMemo(() => history.find((item) => item.status === "ACTIVE") || latest, [history, latest]);
   const draft = useMemo(() => history.find((item) => item.status === "IN_PROGRESS" || item.status === "DRAFT"), [history]);
   const applicationPurpose = purposeLabel(active?.purpose);
-  const currentApplication = useMemo(() => shares.find((share) => share.status === "ACTIVE") || null, [shares]);
   const activeShares = shares.filter(share => share.status === "ACTIVE");
   const actions = dashboardActions(shares, homeDocuments);
-  const assessmentDimensions = output?.document.riskAssessment?.dimensions || [];
   const consistencyScore = output?.document.riskAssessment?.confidence.consistencyComponent;
   const financialEvidence = useMemo(() => {
     if (!output || !active) return null;
@@ -303,7 +328,7 @@ export default function Dashboard() {
         ].map(([key, label]) => <button key={key} type="button" className={dashboardView === key ? "active" : ""} aria-current={dashboardView === key ? "page" : undefined} onClick={() => setDashboardView(key as typeof dashboardView)}><FinanceIcon name={key}/>{label}</button>)}
       </nav>}
       {output && <section className="simple-card passport-summary-card">
-        {dashboardView !== "overview" && <div className="summary-heading tab-heading"><div><span className="eyebrow">{viewHeading.eyebrow}</span><h2>{viewHeading.title}</h2>{viewHeading.description && <p>{viewHeading.description}</p>}</div></div>}
+        {dashboardView !== "overview" && dashboardView !== "score" && <div className="summary-heading tab-heading"><div><span className="eyebrow">{viewHeading.eyebrow}</span><h2>{viewHeading.title}</h2>{viewHeading.description && <p>{viewHeading.description}</p>}</div></div>}
 
         {dashboardView === "overview" && <div className="bh-home">
           <section className="bh-section bh-setup bh-readiness" aria-label="Passport readiness">
@@ -376,37 +401,7 @@ export default function Dashboard() {
           <p className="records-footnote">Lending decisions remain with the lender.</p>
           <div className="tab-next-action"><button type="button" onClick={() => setDashboardView("score")}>Continue to financial profile</button></div>
         </div>}
-                  {dashboardView === "score" && !output.document.riskAssessment && <BorrowerProfileInsights/>}
-        {dashboardView === "score" && output.document.riskAssessment && <div className="risk-panel">
-          <BorrowerProfileInsights risk={output.document.riskAssessment}/>
-          <details className="bh-assessment-details"><summary className="bh-step-toggle">Assessment details and limitations</summary><div className="confidence-score"><b>{output.document.riskAssessment.confidence.score}%</b><span>Information readiness</span>{consistencyScore != null && <small>Credit report agreement: {consistencyScore}%{consistencyScore < 60 ? " · review differences" : ""}</small>}</div><AssessmentAvailability risk={output.document.riskAssessment}/></details>
-          <details className="bh-assessment-details"><summary className="bh-step-toggle">View individual assessment factors</summary><div className="borrower-assessment-groups">
-            {([{ key: "attention", title: "Areas to pay attention to" }, { key: "supporting", title: "Positive financial indicators" }, { key: "missing", title: "Information not available for assessment" }] as const).map(group => {
-              const factors = assessmentDimensions.filter(dimension => borrowerFactorGroup(dimension) === group.key);
-              if (!factors.length) return null;
-              return <section key={group.key} className={`borrower-assessment-group ${group.key}`}>
-                <h4>{group.title}</h4>
-                {factors.map(dimension => {
-                  const explanation = output.document.riskAssessment?.dimensionExplanations?.find(item => item.dimensionKey === dimension.key);
-                  const metric = explanation?.standardizedMetric;
-                  const observed = explanation && explanation.observedValue != null
-                    ? metric === "credit.recent_enquiries" ? `${explanation.observedValue} recent credit ${Number(explanation.observedValue) === 1 ? "check" : "checks"}`
-                    : friendlyObservedValue(explanation.standardizedMetric, explanation.observedValue, explanation.unit)
-                    : "Not enough information to describe this factor";
-                  return <div className="borrower-assessment-row" key={dimension.key}>
-                    <div><b>{borrowerFactorLabel(dimension.key === "DEBT_BURDEN" ? "Observed debt repayments" : dimension.label)}</b><small>{`${explanation?.sourceCountry ? countryLabel(explanation.sourceCountry) + " · " : ""}${borrowerSource(explanation?.sourceDomain)}`}{explanation?.sourceSystem && explanation.sourceDomain === "CREDIT" ? ` · ${friendlyBureauLabel(explanation.sourceSystem)}` : ""}</small></div>
-                    <span>{group.key === "missing" ? "Not included in your profile index" : observed}</span>
-                  </div>;
-                })}
-              </section>;
-            })}
-            {!assessmentDimensions.length && <p>No assessment factors are available yet.</p>}
-          </div></details>
-          <p className="risk-disclosure">Profile index is not a credit score or lending decision. Missing information is not scored as zero.</p>
-          <p className="risk-disclosure">Total required repayments and overseas obligations are not confirmed. Overall affordability is not established.</p><details className="bh-compact-reliability"><summary>Information reliability and limitations</summary><AssessmentEvidenceNotice evidence={output.document.financialEvidenceSummary} publishedAt={output.createdAt} testEvidence={testEvidence} borrower/></details>
-          <details className="technical-methodology"><summary>How to understand your profile</summary><div className="technical-methodology-content"><p>Review your country records and contact the relevant provider if information is inaccurate. Original credit scores keep their own scales.</p><p>Positive indicators describe only the records analyzed. They do not establish that you can afford a loan.</p></div></details>
-          <div className="tab-next-action"><button type="button" onClick={() => setDashboardView("sharing")}>{currentApplication ? "Review lender activity" : "View applications"}</button></div>
-        </div>}
+        {dashboardView === "score" && <BorrowerProfileInsights doc={output.document} destination={active.destCountry} onRecords={(code,category)=>{setRecordCountry(code);setRecordCategory(category);setDashboardView("financial");}}/>}
       </section>}
       {output && dashboardView === "sharing" && <PassportSharing passportId={output.passportId}/>}
       {dashboardView === "sharing" && <details className="history-disclosure"><summary>Passport version history</summary><div className="version-list">{history.filter((item) => item.status !== "CANCELLED").map((item) => <button key={item.passportId} onClick={() => open(item, "view")}><span><b>{item.originCountry} → {item.destCountry}</b><small>{new Date(item.updatedAt).toLocaleString()}</small></span><em>{uiStatus(item.status)}</em></button>)}</div></details>}

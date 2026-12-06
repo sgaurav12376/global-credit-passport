@@ -1,0 +1,16 @@
+/* Consumer Financial Profile only */
+.bp-consumer{display:grid;gap:16px;min-width:0}
+.bp-consumer h2,.bp-consumer h3,.bp-consumer p{margin:0}
+.bp-summary-card{border:1px solid #81939d40;border-radius:14px;padding:16px;min-width:0}
+.bp-summary-card h3{font-size:1.05rem;margin-bottom:8px}
+.bp-summary-list{list-style:none;padding:0;margin:0}
+.bp-summary-list li+li{border-top:1px solid #81939d35}
+.bp-summary-row{display:flex;width:100%;text-align:left;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;background:transparent;border:0;color:inherit;font:inherit;cursor:pointer}
+.bp-summary-row:hover{background:#81939d0c}.bp-summary-row:focus-visible{outline:2px solid #1265af;outline-offset:3px;border-radius:4px}
+.bp-summary-row>span:last-child{font-size:1.4rem;color:#1265af}
+.bp-summary-copy{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
+.bp-summary-copy b{font-size:.9rem}.bp-summary-copy strong{font-size:1rem;font-weight:600;font-variant-numeric:tabular-nums}
+.bp-summary-copy small,.bp-summary-note,.bp-summary-index p{font-size:.82rem;line-height:1.5;opacity:.85}
+.bp-summary-card .bp-summary-note{margin-top:10px}
+.bp-summary-index{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+@media(min-width:650px){.bp-summary-copy{grid-template-columns:minmax(150px,1fr) minmax(150px,1fr);width:100%;column-gap:16px}.bp-summary-copy small{grid-column:1/-1}.bp-summary-copy strong{text-align:right}}
