@@ -16,3 +16,68 @@
 .bh-home button:focus-visible,.bh-passport button:focus-visible {outline:2px solid currentColor;outline-offset:3px;}
 .bh-home .bh-share {width:100%;}
 @media(max-width:420px){.bh-score{grid-template-columns:1fr;}.gcp-compact .bh-passport{padding:14px;}.bh-route{gap:8px;}}
+
+/* Borrower Home simplification */
+.bh-header-actions{display:flex;gap:12px;flex-wrap:wrap;align-items:center;}
+.bh-header-actions .btn{width:auto;flex:1;min-width:140px;margin:0;}
+.bh-header-actions .bh-secondary{background:transparent;color:inherit;border:1px solid #81939d80;}
+.bh-setup{border:1px solid #81939d40;border-radius:12px;padding:14px;}
+.bh-setup progress{width:100%;height:12px;accent-color:#1265af;}
+.bh-setup summary{cursor:pointer;}
+.bh-setup details p{margin-top:7px;}
+.bh-country-status{grid-template-columns:repeat(auto-fit,minmax(200px,1fr));}
+.bh-country-status .bh-country{display:grid;gap:12px;align-content:start;}
+.bh-country-status .bh-link{text-align:left;}
+
+/* GCP credential refinement v2 */
+.gcp-compact .bh-digital-passport{background:linear-gradient(125deg,#102e50,#194d7c);color:#fff;border:1px solid #294d70;padding:24px;border-radius:18px;gap:16px;box-shadow:0 8px 22px #102e501a;}
+.bh-digital-passport h1{color:#fff;font-size:clamp(1.35rem,3vw,1.85rem);}
+.bh-credential-label{display:flex;align-items:center;justify-content:space-between;letter-spacing:.12em;font-size:.68rem;font-weight:700;color:#d4e5f7;}
+.bh-credential-label svg,.bh-sharing-card .bh-section-head svg{width:24px;height:24px;}
+.bh-digital-passport .bh-muted,.bh-digital-passport small{color:#e0eaf5;opacity:1;}
+.bh-digital-passport .status-pill{background:#e0f5eb;color:#14563d;border:0;}
+.bh-header-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
+.bh-header-actions > :only-child{grid-column:1/-1;}
+.bh-credential-button,.bh-task-button{font:inherit;font-weight:650;cursor:pointer;border-radius:10px;padding:12px 16px;min-height:46px;display:flex;justify-content:center;align-items:center;gap:8px;white-space:normal;}
+.bh-main-action{background:#1265af;color:#fff;border:1px solid #1265af;}
+.bh-digital-passport .bh-main-action{background:#fff;color:#123b65;border-color:#fff;}
+.bh-outline-action{background:transparent;color:#fff;border:1px solid #b5cee7;}
+.bh-task-button{background:transparent;color:inherit;border:1px solid #81939d90;min-height:40px;padding:8px 12px;font-size:.85rem;}
+.bh-credential-button:hover,.bh-task-button:hover{filter:brightness(.94);}
+.bh-readiness,.bh-sharing-card{border:1px solid #81939d40;border-radius:14px;padding:18px;gap:14px;}
+.bh-readiness-body{display:flex;align-items:center;gap:14px;}
+.bh-readiness-symbol{flex:0 0 66px;height:66px;border-radius:50%;border:5px solid #1265af;display:grid;place-items:center;font-size:1.1rem;font-weight:750;}
+.bh-readiness-symbol.is-complete{border-color:#168466;color:#168466;font-size:1.65rem;}
+.bh-step-toggle{cursor:pointer;padding:11px 12px;border:1px solid #81939d60;border-radius:9px;font-weight:600;}
+.bh-step-toggle:focus-visible{outline:2px solid #1265af;outline-offset:3px;}
+.bh-source-status{margin:16px 0;}
+.bh-source-status .bh-countries{margin:12px 0;}
+.bh-sharing-card .bh-credential-button{width:100%;}
+@media(max-width:420px){.gcp-compact .bh-digital-passport{padding:16px;}.bh-credential-button{padding:10px 7px;font-size:.86rem;}.bh-readiness,.bh-sharing-card{padding:14px;}}
+
+/* GCP profile insights */
+.bh-insights{border:1px solid #81939d40;border-radius:14px;padding:18px;gap:14px;min-width:0;}
+.bh-insight-index{display:flex;align-items:center;gap:16px;flex-wrap:wrap;}
+.bh-insight-index > div:last-child{flex:1;min-width:130px;}
+.bh-insight-list{list-style:none;margin:0;padding:0;display:grid;gap:0;}
+.bh-insight-list li{display:flex;align-items:flex-start;gap:10px;padding:11px 0;border-bottom:1px solid #81939d30;line-height:1.5;}
+.bh-insight-list li:last-child{border-bottom:0;}
+.bh-insight-list small{display:block;opacity:.75;font-size:.78rem;}
+.bh-insight-mark{flex:0 0 22px;height:22px;border-radius:50%;display:grid;place-items:center;font-weight:750;font-size:.85rem;}
+.bh-insight-mark.supporting{background:#e1f3e9;color:#156447;}
+.bh-insight-mark.attention{background:#fff1d7;color:#80510c;}
+.bh-insight-action{width:100%;}
+@media(max-width:420px){.bh-insights{padding:14px;}}
+
+/* GCP final home cleanup */
+.bh-completion-list{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:0;}
+.bh-completion-list li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #81939d30;}
+.bh-completion-list li:last-child{border-bottom:0;}
+.bh-step-done{color:#168466;font-weight:750;font-size:1.1rem;}
+.bh-step-pending{font-size:.85rem;color:inherit;}
+.bh-home-index{display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;border:1px solid #81939d60;border-radius:14px;padding:16px;background:transparent;color:inherit;cursor:pointer;font:inherit;width:100%;}
+.bh-home-index small{display:block;opacity:.75;margin-top:4px;}
+.bh-home-index strong{white-space:nowrap;color:inherit;}
+.bh-assessment-details{margin:12px 0;}
+.bh-assessment-details > summary{cursor:pointer;}
+.bh-assessment-details[open] > summary{margin-bottom:12px;}

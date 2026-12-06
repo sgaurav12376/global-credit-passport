@@ -22,6 +22,7 @@ type PassportInitState = {
   supersedesPassportId?: string;
   startStep?: 1 | 2 | 3 | 4;
   mode?: "view" | "edit";
+  showUpdateChooser?: boolean;
   identityStatus?: string | null;
   identityCompletedAt?: string | null;
   sources?: {
@@ -94,7 +95,7 @@ export default function PassportInit() {
   const [supersedesPassportId, setSupersedesPassportId] = useState<string | undefined>(
     () => loadInit().supersedesPassportId
   );
-  const [showUpdateChooser, setShowUpdateChooser] = useState(false);
+  const [showUpdateChooser, setShowUpdateChooser] = useState(() => loadInit().mode === "view" && loadInit().showUpdateChooser === true);
 
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -504,7 +505,7 @@ export default function PassportInit() {
             <div className="update-choice-list">
               <button onClick={() => void beginUpdate(1)}><b>Purpose and countries</b><span>Where your history comes from and where you will use it</span></button>
               <button onClick={() => void beginUpdate(2)}><b>Personal details</b><span>Name, date of birth, and identity verification</span></button>
-              <button onClick={() => void beginUpdate(3)}><b>Financial information</b><span>Credit reports and connected bank accounts</span></button>
+              <button onClick={() => void beginUpdate(3)}><b>Financial information</b><span>Country history, credit reports and connected bank accounts</span></button>
             </div>
             <button className="text-button centered" onClick={() => setShowUpdateChooser(false)}>Cancel</button>
           </section>}
@@ -808,7 +809,7 @@ export default function PassportInit() {
               </div>
 
               {readOnly ? <button className="btn" onClick={() => nav("/dashboard")} style={{ marginTop: 14 }}>Back to dashboard</button> :
-                <button className="btn" onClick={createPassport} disabled={loading} style={{ marginTop: 14 }}>{loading ? "Creating..." : "Publish updated passport"}</button>}
+                <button className="btn" onClick={createPassport} disabled={loading} style={{ marginTop: 14 }}>{loading ? "Creating..." : supersedesPassportId ? "Publish updated passport" : "Publish passport"}</button>}
 
               {!readOnly && <div className="footer">
                 <a className="link" href="#" onClick={(e) => { e.preventDefault(); void saveProgress(); }}>
